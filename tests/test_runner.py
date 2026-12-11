@@ -109,9 +109,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "timeout")
         child_pid = int(result["output"])
         status_path = Path(f"/proc/{child_pid}/status")
-        if status_path.exists():
+        try:
             status = status_path.read_text()
-            self.assertIn("Z (zombie)", status)
+        except FileNotFoundError:
+            return
+        self.assertIn("Z (zombie)", status)
 
 
 class ScenarioBoundaryTests(unittest.TestCase):

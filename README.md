@@ -85,8 +85,9 @@ a run ID, UTC timestamp, scenario ID, and `detection_status: unverified`.
 ## Build and verify
 
 The image is currently `linux/amd64` only. Python tooling uses only the standard
-library. The pinned Python base and the distro lighttpd package remain subject to
-normal supply-chain updates; rebuild and scan before release.
+library. The pinned Alpine base and distro Python/lighttpd packages remain subject to
+normal supply-chain updates; the build applies available distribution updates.
+Rebuild and scan before release. No pip, setuptools, or app dependencies are needed.
 
 ```sh
 python -m unittest discover -s tests -v

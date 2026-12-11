@@ -1,0 +1,39 @@
+name: Verify anonymous publication
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: 'Published image digest (sha256: followed by 64 lowercase hex digits)'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  anonymous-pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DIGEST: ${{ inputs.digest }}
+    steps:
+      - name: Pull with no registry credentials on a fresh runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Invalid digest'; exit 2; }
+          export DOCKER_CONFIG="$(mktemp -d)"
+          image="dopubliccr.azurecr.io/cortex-detection-image@$DIGEST"
+          if docker image inspect "$image" >/dev/null 2>&1; then
+            echo 'Unexpected cached target image; cannot establish a fresh pull.'
+            exit 1
+          fi
+          docker pull "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}'
+          docker run --rm "$image" list
+          docker run --rm "$image" describe loopback-shell
+          docker run --rm "$image" run-all --dry-run
+          set +e
+          docker run --rm "$image" run loopback-shell
+          result=$?
+          set -e
+          test "$result" -eq 2
+          echo 'PASS: anonymous uncached pull, digest inspection, CLI smoke, and acknowledgement refusal.'
