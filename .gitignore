@@ -1,0 +1,10 @@
+.azure/
+.venv/
+__pycache__/
+*.pyc
+artifacts/
+infra/*.json
+infra/modules/*.json
+.env
+*.pem
+*.key

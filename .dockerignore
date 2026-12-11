@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!app/
+!app/**
+!tests/
+!tests/**
+!fixtures/
+!fixtures/shadow.synthetic
+!www/
+!www/probe.sh
+!README.md
+!docs/
+!docs/**

@@ -1,0 +1,153 @@
+from contextlib import redirect_stdout, redirect_stderr
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import runner
+import scenarios
+
+
+class RunnerTests(unittest.TestCase):
+    def call(self, *arguments):
+        output = io.StringIO()
+        errors = io.StringIO()
+        with redirect_stdout(output), redirect_stderr(errors):
+            result = runner.main(list(arguments))
+        return result, output.getvalue(), errors.getvalue()
+
+    def test_default_and_inspection_never_execute(self):
+        with patch.object(runner, "execute") as execute:
+            for arguments in ((), ("list",), ("describe", "web-child")):
+                self.assertEqual(self.call(*arguments)[0], 0)
+            execute.assert_not_called()
+
+    def test_acknowledgement_required(self):
+        with patch.object(runner, "run_entry") as run, redirect_stderr(io.StringIO()):
+            for arguments in (["run", "loopback-shell"], ["run-all"]):
+                with self.assertRaises(SystemExit) as raised:
+                    runner.main(arguments)
+                self.assertEqual(raised.exception.code, 2)
+            run.assert_not_called()
+
+    def test_unknown_id_and_destination_argument_are_rejected(self):
+        with redirect_stderr(io.StringIO()):
+            for arguments in (["run", "missing"], ["run", "loopback-shell", "--host", "example.com"]):
+                with self.assertRaises(SystemExit) as raised:
+                    runner.main(arguments)
+                self.assertEqual(raised.exception.code, 2)
+
+    def test_dry_run_has_no_preflight_or_execution(self):
+        with patch.object(runner, "preflight") as preflight, patch.object(runner, "execute") as execute:
+            result, output, _ = self.call("run-all", "--dry-run")
+            records = [json.loads(line) for line in output.splitlines()]
+            self.assertEqual(result, 0)
+            self.assertEqual({record["scenario_id"] for record in records}, set(scenarios.ACTIONS))
+            self.assertTrue(all(record["event"] == "dry_run" for record in records))
+            self.assertTrue(all(record["detection_status"] == "unverified" for record in records))
+            preflight.assert_not_called()
+            execute.assert_not_called()
+
+    def test_non_linux_execution_fails_visibly(self):
+        with patch("runner.platform.system", return_value="Windows"), patch.object(runner, "execute") as execute:
+            result, output, _ = self.call("run", "loopback-shell", "--acknowledge-lab")
+            self.assertEqual(result, 3)
+            records = [json.loads(line) for line in output.splitlines()]
+            self.assertEqual(records[-1]["event"], "preflight_failed")
+            execute.assert_not_called()
+
+    def test_missing_restrictions_rejected(self):
+        for status in ("CapEff:\t00000001\nNoNewPrivs:\t1\n",
+                       "CapEff:\t00000000\nNoNewPrivs:\t0\n", ""):
+            with self.assertRaises(runner.PreflightError):
+                runner.check_process_status(status)
+        runner.check_process_status("CapEff:\t00000000\nNoNewPrivs:\t1\n")
+
+    def test_run_all_stops_on_failure_and_never_claims_detection(self):
+        failure = {"outcome": "execution_failed", "exit_code": -9, "output": ""}
+        with patch.object(runner, "preflight"), patch.object(runner, "execute", return_value=failure) as execute:
+            result, output, _ = self.call("run-all", "--acknowledge-lab")
+            self.assertEqual(result, 4)
+            self.assertEqual(execute.call_count, 1)
+            records = [json.loads(line) for line in output.splitlines()]
+            self.assertEqual(records[0]["event"], "started")
+            self.assertEqual(records[-1]["detection_status"], "unverified")
+            self.assertEqual(records[0]["run_id"], records[-1]["run_id"])
+
+    def test_success_is_execution_not_detection(self):
+        with patch.object(runner, "preflight"), patch.object(runner, "execute", return_value={
+            "outcome": "executed", "exit_code": 0, "output": "fixed marker"
+        }):
+            result, output, _ = self.call("run", "loopback-shell", "--acknowledge-lab")
+            self.assertEqual(result, 0)
+            self.assertEqual(json.loads(output.splitlines()[-1])["detection_status"], "unverified")
+
+    def test_bounded_process_output_and_timeout(self):
+        result = runner.execute([sys.executable, "-c", "print('marker')"])
+        self.assertEqual(result["output"], "marker")
+        self.assertEqual(result["outcome"], "executed")
+        result = runner.execute([sys.executable, "-c", "import time; time.sleep(30)"], timeout=0.2)
+        self.assertEqual(result["outcome"], "timeout")
+        result = runner.execute([sys.executable, "-c", "print('x' * 20000)"])
+        self.assertEqual(result["outcome"], "output_limit_exceeded")
+        self.assertNotIn("output", result)
+
+    @unittest.skipUnless(os.name == "posix", "Linux process-group cleanup")
+    def test_timeout_cleans_descendant(self):
+        command = [
+            sys.executable, "-u", "-c",
+            "import subprocess,sys,time; "
+            "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)']); "
+            "print(p.pid,flush=True); time.sleep(30)",
+        ]
+        result = runner.execute(command, timeout=0.5)
+        self.assertEqual(result["outcome"], "timeout")
+        child_pid = int(result["output"])
+        status_path = Path(f"/proc/{child_pid}/status")
+        if status_path.exists():
+            status = status_path.read_text()
+            self.assertIn("Z (zombie)", status)
+
+
+class ScenarioBoundaryTests(unittest.TestCase):
+    def test_shell_destination_is_loopback_and_input_is_not_evaluated(self):
+        command = scenarios.shell_command(45678)
+        self.assertIn("/dev/tcp/127.0.0.1/45678", command[-1])
+        self.assertNotIn("read ", command[-1])
+        self.assertNotIn("eval", command[-1])
+        for value in (0, 65536, "80; id"):
+            with self.assertRaises(ValueError):
+                scenarios.shell_command(value)
+
+    def test_web_listener_and_handler_cannot_evaluate_request_input(self):
+        configuration = scenarios.lighttpd_config(45678, Path("/tmp/example"))
+        self.assertIn('server.bind = "127.0.0.1"', configuration)
+        handler = (Path(__file__).resolve().parents[1] / "www" / "probe.sh").read_text()
+        self.assertNotIn("$", handler)
+        self.assertIn("/usr/bin/id", handler)
+
+    def test_nonfixture_credentials_are_rejected(self):
+        fixture = (Path(__file__).resolve().parents[1] / "fixtures" / "shadow.synthetic").read_bytes()
+        scenarios.validate_shadow(fixture, fixture)
+        with self.assertRaises(RuntimeError):
+            scenarios.validate_shadow(b"root:unexpected:20000:0:99999:7:::\n", fixture)
+        with self.assertRaises(RuntimeError):
+            scenarios.validate_shadow(b"", b"")
+
+    def test_catalog_maps_to_implemented_actions_and_qualifies_claims(self):
+        entries = runner.catalog()
+        self.assertEqual(set(entries), set(scenarios.ACTIONS))
+        for entry in entries.values():
+            self.assertTrue(entry["source"].startswith("https://cortex-docs.paloaltonetworks.com/"))
+            self.assertEqual(entry["detection_status"], "unverified")
+            self.assertIn("Standard Linux", entry["agent_type"])
+            self.assertTrue(entry["limitation"])
+
+
+if __name__ == "__main__":
+    unittest.main()

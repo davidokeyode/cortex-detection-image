@@ -1,0 +1,21 @@
+name: Validate preview
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Unit tests (no detection simulations)
+        run: python3 -m unittest discover -s tests -v
+      - name: Build amd64 image
+        run: docker build --platform linux/amd64 --build-arg REVISION="$GITHUB_SHA" -t cortex-detection-image:ci .
+      - name: Inspect and dry-run only
+        run: |
+          docker run --rm cortex-detection-image:ci list
+          docker run --rm cortex-detection-image:ci run-all --dry-run

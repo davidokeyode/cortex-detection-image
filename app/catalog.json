@@ -1,0 +1,41 @@
+[
+  {
+    "id": "loopback-shell",
+    "title": "Loopback shell stream redirection",
+    "module": "Reverse Shell Protection",
+    "action": "Connect shell standard streams to a loopback-only receiver, print a fixed marker, and exit. No commands are accepted from the socket.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md",
+    "agent_type": "Standard Linux",
+    "policy": "Linux Malware profile: Reverse Shell Protection = Report or Block",
+    "root_required": false,
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "limitation": "A bounded loopback simulation is not a vendor-certified trigger. Correlate an actual Cortex issue with the run before claiming detection."
+  },
+  {
+    "id": "web-child",
+    "title": "Local web-service child process",
+    "module": "Malicious Child Process Protection",
+    "action": "Send one fixed loopback HTTP request to a temporary lighttpd CGI handler that starts /bin/sh and /usr/bin/id. The handler never evaluates request input.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md",
+    "agent_type": "Standard Linux",
+    "policy": "Linux Malware profile: Malicious Child Process Protection = Report or Block; user mode or kernel mode with kernel 4.4+",
+    "root_required": false,
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "limitation": "The agent examines known suspicious parent-child relationships. Documentation does not guarantee that this particular lighttpd CGI chain triggers a rule."
+  },
+  {
+    "id": "synthetic-credentials",
+    "title": "Synthetic container credential-file collection",
+    "module": "Credential Gathering Protection",
+    "action": "Verify that /etc/shadow exactly matches the image's locked-account fixture, then copy it to a private temporary directory and delete that copy. Never print contents.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md",
+    "agent_type": "Standard Linux",
+    "policy": "Linux Malware profile: Credential Gathering Protection = Report or Block",
+    "root_required": true,
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "limitation": "Access to a synthetic credential file is not guaranteed to trigger a built-in rule. This is not password cracking, process-memory access, or real credential theft."
+  }
+]
