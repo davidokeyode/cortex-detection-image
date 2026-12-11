@@ -40,6 +40,11 @@ inspection, and dependency vulnerability review.
 After those checks, enable anonymous pulls on the dedicated registry, then use a
 fresh credential-free client to fetch the actual image manifest **and blobs**.
 Compare digests and run a harmless smoke test against the immutable digest.
+The manual `Verify anonymous publication` workflow takes that digest, checks the
+CLI and acknowledgement refusal, and functionally exercises all three actions in
+separate restricted containers. Its successful result verifies execution, not
+Cortex detections. Remove rejected and intermediate images before enabling public
+reads, and lock the final release and commit tags against overwriting.
 Do not treat an authenticated pull, manifest-only request, or configuration flag
 as sufficient evidence. Do not clear the user's normal Docker credentials.
 
