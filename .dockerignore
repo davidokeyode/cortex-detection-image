@@ -14,3 +14,6 @@
 !README.md
 !docs/
 !docs/**
+!scripts/
+!scripts/check-image.sh
+!scripts/publish-task.yaml
