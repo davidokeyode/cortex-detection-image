@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$')]
-    [string]$Version = '0.1.0-preview.1'
+    [string]$Version = '0.1.0-preview.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -13,11 +13,19 @@ $revision = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'A committed Git revision is required.' }
 $dirty = & git -C $root status --porcelain
 if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Commit reviewed source before publishing the build.' }
-$public = & az acr show --name $state.registryName --subscription $state.subscriptionId --query anonymousPullEnabled --output tsv
-if ($LASTEXITCODE -ne 0) { throw 'Could not verify registry access.' }
-if ($public -ne 'false') { throw 'Initial publication requires anonymous pulls disabled until checks pass.' }
-& az acr build --registry $state.registryName --subscription $state.subscriptionId `
-    --image "cortex-detection-image:$Version" --image "cortex-detection-image:sha-$revision" `
-    --platform linux/amd64 --build-arg "REVISION=$revision" --file (Join-Path $root 'Dockerfile') $root
-if ($LASTEXITCODE -ne 0) { throw 'ACR build failed; no successful publication is asserted.' }
-Write-Host 'Build completed. Image scanning and genuine anonymous-pull verification remain required.'
+$repositories = & az acr repository list --name $state.registryName --subscription $state.subscriptionId --output json
+if ($LASTEXITCODE -ne 0) { throw 'Could not inspect existing registry repositories.' }
+if ('cortex-detection-image' -in ($repositories | ConvertFrom-Json)) {
+    $tags = & az acr repository show-tags --name $state.registryName --subscription $state.subscriptionId `
+        --repository cortex-detection-image --output json
+    if ($LASTEXITCODE -ne 0) { throw 'Could not inspect existing image tags.' }
+    $existing = $tags | ConvertFrom-Json
+    if ($Version -in $existing -or "sha-$revision" -in $existing) {
+        throw 'A release or commit tag already exists. Use a new version and committed revision; never overwrite a release.'
+    }
+}
+& az acr run --registry $state.registryName --subscription $state.subscriptionId `
+    --file scripts/publish-task.yaml --platform linux/amd64 `
+    --set "version=$Version" --set "revision=$revision" $root
+if ($LASTEXITCODE -ne 0) { throw 'Gated build failed; no successful publication is asserted. Inspect the task log.' }
+Write-Host 'Build, isolated functional checks and scans passed before push. Verify anonymous pull, save evidence, and lock the new tags.'

@@ -1,0 +1,26 @@
+version: v1.1.0
+stepTimeout: 900
+steps:
+  - build: >-
+      --platform linux/amd64
+      --build-arg REVISION={{.Values.revision}}
+      --build-arg VERSION={{.Values.version}}
+      -t {{.Run.Registry}}/cortex-detection-image:{{.Values.version}}
+      -t {{.Run.Registry}}/cortex-detection-image:sha-{{.Values.revision}}
+      -f Dockerfile .
+  - cmd: >-
+      docker:29-cli@sha256:8a0bb93ac708f0482389374ea8e7279fb61d4802238a2c90af5211abcdef8fb4
+      sh scripts/check-image.sh {{.Run.Registry}}/cortex-detection-image:{{.Values.version}}
+    env:
+      - DOCKER_API_VERSION=1.41
+  - cmd: >-
+      aquasec/trivy:0.77.0@sha256:2549d88efbca87517ad102cbd43e741624b5ecd04cb86fa17798774f5a80844c
+      image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress
+      {{.Run.Registry}}/cortex-detection-image:{{.Values.version}}
+  - cmd: >-
+      aquasec/trivy:0.77.0@sha256:2549d88efbca87517ad102cbd43e741624b5ecd04cb86fa17798774f5a80844c
+      image --image-src docker --scanners secret --exit-code 1 --no-progress
+      {{.Run.Registry}}/cortex-detection-image:{{.Values.version}}
+  - push:
+      - "{{.Run.Registry}}/cortex-detection-image:{{.Values.version}}"
+      - "{{.Run.Registry}}/cortex-detection-image:sha-{{.Values.revision}}"

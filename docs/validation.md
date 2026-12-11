@@ -47,6 +47,20 @@ this document does not predeclare them successful.
 5. Preserve evidence outside the public image and remove only the test Job and
    its namespace-scoped temporary artifacts after evidence collection.
 
+## Interpret the additional probes correctly
+
+- `elf-execution` and `elf-write` are benign controls. Correlate their logged hash
+  with agent evidence if available. A clean run alone cannot establish that
+  scanning occurred; an unknown-file policy block is not a malware verdict.
+- `webshell-file` tests arrival of a fixed inert PHP pattern from loopback HTTP.
+  The agent may correctly classify it as harmless. No working webshell is used.
+- `escape-nsenter` must fail at the OS permission boundary. Record that denial
+  separately from any Cortex issue. A changed result or a killed runner requires
+  investigation, not an assumption that the agent prevented an escape.
+- Do not enable host PID, host mounts, capabilities, privileged mode, or PHP
+  execution to force a trigger. If these safe forms do not alert, record that
+  limitation and obtain a vendor-supported test procedure.
+
 Use a lab-scoped policy if comparing Report and Block. Never weaken a production
 policy. If a benign simulation does not match built-in content, refine it within
 the safety boundary or remove it; do not add a custom rule to manufacture success.

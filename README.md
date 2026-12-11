@@ -16,10 +16,20 @@ custom detection rules, live malware, or externally accessible command listener.
 | `loopback-shell` | Reverse Shell Protection | Fixed shell output over loopback; no commands received or evaluated. |
 | `web-child` | Malicious Child Process Protection | A real lighttpd worker invokes a fixed shell CGI handler and `id`, through one local request. |
 | `synthetic-credentials` | Credential Gathering Protection | Copy and remove a known synthetic, locked-account credential fixture; no contents logged. Requires explicit container UID 0. |
+| `elf-execution` | ELF Execution Examination | Execute an original, benign marker program. **Benign control, not a malware sample.** |
+| `elf-write` | On-write File Examination (ELF) | Write and remove the benign program with a `.elf` extension; no execution from scratch. **Benign control.** |
+| `webshell-file` | Local File Threat Examination | Download a fixed inert PHP pattern from loopback HTTP, write and remove it; never execute or serve it as PHP. |
+| `escape-nsenter` | Container Escaping Protection; related built-in nsenter analytics | Attempt namespace entry into container PID 1, require OS permission denial, and verify unchanged namespace identities. Requires UID 0, still without capabilities. **Not an actual host escape.** |
 
 See the [evidence matrix](docs/detections.md), [safety boundaries](docs/safety.md),
 and [verification guide](docs/validation.md). There is no guarantee that every
 benign instance of a documented behavior triggers the agent.
+
+The ELF controls exercise file-write/execution paths; they do **not** validate a
+malicious-file verdict. The namespace probe provides escape-related process
+telemetry, not a successful escape or proof of Cortex prevention. Expected OS
+denial must not be reported as an agent block. Each JSON record identifies the
+`test_kind` so controls and probes cannot be confused with verified detections.
 
 ## Inspect without executing
 
@@ -48,11 +58,12 @@ docker run --rm --network none --cap-drop ALL \
   IMAGE run loopback-shell --acknowledge-lab
 ```
 
-Use the same restrictions for `web-child`. Both listeners bind only to loopback
+Use the same restrictions for `web-child`, `elf-execution`, `elf-write`, and
+`webshell-file`. All listeners bind only to loopback
 inside the container; do not publish ports. `--network none` still permits loopback.
 
-The synthetic credential scenario requires an explicit root user **inside the
-container**, with all capabilities still dropped:
+The synthetic credential and namespace-probe scenarios require an explicit root
+user **inside the container**, with all capabilities still dropped:
 
 ```sh
 docker run --rm --user 0:0 --network none --cap-drop ALL \
@@ -62,16 +73,22 @@ docker run --rm --user 0:0 --network none --cap-drop ALL \
   IMAGE run synthetic-credentials --acknowledge-lab
 ```
 
+To run the denied namespace probe, use the same command with `run escape-nsenter`.
+Do not add capabilities, host namespaces, or privileged mode to make `nsenter`
+succeed. PID 1 must remain the image's default Python runner.
+
 For a terminal menu, replace `run ... --acknowledge-lab` with `menu` and add `-it`.
 The menu requires confirmation before each selected action.
 
-`run-all --acknowledge-lab` is serial and stops on any error. Running all three
+`run-all --acknowledge-lab` is serial and stops on any error. Running all seven
 requires explicit container UID 0. Cortex may terminate the whole causality chain,
 including the runner; **use one disposable container per scenario for reliable
 evidence collection**, rather than expecting later scenarios to run after prevention.
 
 Runs emit JSON Lines on stdout and a concise summary on stderr. Each record has
 a run ID, UTC timestamp, scenario ID, and `detection_status: unverified`.
+For `escape-nsenter`, successful scenario completion means the expected OS denial
+was observed, not that namespace entry succeeded.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -87,12 +104,15 @@ a run ID, UTC timestamp, scenario ID, and `detection_status: unverified`.
 The image is currently `linux/amd64` only. Python tooling uses only the standard
 library. The pinned Alpine base and distro Python/lighttpd packages remain subject to
 normal supply-chain updates; the build applies available distribution updates.
-Rebuild and scan before release. No pip, setuptools, or app dependencies are needed.
+Rebuild and scan before release. No pip, setuptools, or Python app dependencies are
+needed. A build-stage-only compiler produces the original benign ELF fixture;
+the final image has no compiler or PHP interpreter.
 
 ```sh
 python -m unittest discover -s tests -v
 docker build --platform linux/amd64 -t cortex-detection-image:local .
 docker run --rm cortex-detection-image:local list
+sh scripts/check-image.sh cortex-detection-image:local
 ```
 
 The build runs unit tests without running scenarios. CI adds dry-run smoke checks

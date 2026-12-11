@@ -69,9 +69,9 @@ def preflight(entry):
     check_process_status(Path("/proc/self/status").read_text(encoding="utf-8"))
     if entry["root_required"] and os.geteuid() != 0:
         raise PreflightError("This scenario requires explicit container UID 0, not privileged mode.")
-    executable = "/usr/sbin/lighttpd" if entry["id"] == "web-child" else "/bin/bash"
-    if not Path(executable).is_file():
-        raise PreflightError(f"Required executable is absent: {executable}")
+    for executable in entry["required_executables"]:
+        if not Path(executable).is_file():
+            raise PreflightError(f"Required executable is absent: {executable}")
 
 
 def stop_group(process):
@@ -124,19 +124,21 @@ def run_entry(entry, dry_run=False):
     run_id = str(uuid.uuid4())
     if dry_run:
         emit("dry_run", entry["id"], run_id, action=entry["action"], policy=entry["policy"],
-             root_required=entry["root_required"], timeout_seconds=TIMEOUT_SECONDS)
+             root_required=entry["root_required"], timeout_seconds=TIMEOUT_SECONDS,
+             test_kind=entry["test_kind"])
         return 0
-    emit("started", entry["id"], run_id, module=entry["module"], action=entry["action"])
+    emit("started", entry["id"], run_id, module=entry["module"], action=entry["action"],
+         test_kind=entry["test_kind"])
     try:
         preflight(entry)
         result = execute([sys.executable, "-E", "-s", str(APP / "scenarios.py"), entry["id"]])
     except PreflightError as error:
-        emit("preflight_failed", entry["id"], run_id, error=str(error))
+        emit("preflight_failed", entry["id"], run_id, test_kind=entry["test_kind"], error=str(error))
         return 3
     except OSError as error:
-        emit("runner_error", entry["id"], run_id, error=str(error))
+        emit("runner_error", entry["id"], run_id, test_kind=entry["test_kind"], error=str(error))
         return 4
-    emit("finished", entry["id"], run_id, **result)
+    emit("finished", entry["id"], run_id, test_kind=entry["test_kind"], **result)
     print(f"{entry['id']}: {result['outcome']}; Cortex detection UNVERIFIED.", file=sys.stderr)
     return 0 if result["outcome"] == "executed" else 4
 
@@ -184,7 +186,7 @@ def main(argv=None):
         return 0
     if arguments.command == "list":
         for entry in entries.values():
-            print(f"{entry['id']:24} {entry['module']} [detection unverified]")
+            print(f"{entry['id']:24} {entry['module']} [{entry['test_kind']}; detection unverified]")
         return 0
     if arguments.command == "describe":
         print(json.dumps(entries[arguments.id], indent=2))

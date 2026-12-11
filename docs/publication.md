@@ -32,19 +32,29 @@ No AKS, VM, permanent identity, or private endpoint is provisioned.
 .\scripts\Build-Image.ps1
 ```
 
-This requires a clean committed Git tree and uses ACR Tasks to publish preview
-and commit tags. The registry is initially authenticated-read-only. Do not enable
-public reads until the exact final image has passed unit/smoke checks, secret
-inspection, and dependency vulnerability review.
+This requires a clean committed Git tree and refuses existing release/commit
+tags. The version argument is also recorded in the OCI image label. Use a new
+version and source commit for each release; never replace a published preview.
+
+The multi-step ACR task builds locally on its ephemeral worker, runs unit tests,
+checks all seven scenarios in restricted child containers, and scans the exact
+local image with pinned Trivy. High/critical vulnerabilities and secret findings
+are separate failing gates. Only then does the task push preview and commit tags.
+No candidate image is pushed before these gates, so an already-public registry
+can stay available without exposing an unchecked candidate or interrupting the
+previous release. The initially provisioned registry still starts with anonymous
+reads disabled.
 
 After those checks, enable anonymous pulls on the dedicated registry, then use a
 fresh credential-free client to fetch the actual image manifest **and blobs**.
 Compare digests and run a harmless smoke test against the immutable digest.
 The manual `Verify anonymous publication` workflow takes that digest, checks the
-CLI and acknowledgement refusal, and functionally exercises all three actions in
+CLI and acknowledgement refusal, and functionally exercises all seven actions in
 separate restricted containers. Its successful result verifies execution, not
 Cortex detections. Remove rejected and intermediate images before enabling public
-reads, and lock the final release and commit tags against overwriting.
+reads, and lock the final release and commit tags against overwriting. Preserve
+previous accepted releases. Run the verification workflow at the source revision
+matching the image when rechecking an older release.
 Do not treat an authenticated pull, manifest-only request, or configuration flag
 as sufficient evidence. Do not clear the user's normal Docker credentials.
 
@@ -59,9 +69,9 @@ proof that a subscription-level service is enabled.
 If cloud builds are unavailable for the subscription, report the failure and agree
 on an isolated builder. Do not silently provision a VM or enable admin credentials.
 
-ACR Tasks can build the image but its command steps mount the Docker socket.
-The scenario preflight correctly refuses that environment. Functional checks use
-restricted, mount-free disposable containers on an ephemeral GitHub-hosted runner;
-do not remove the socket guard to make an ACR command step pass.
+ACR command steps mount the Docker socket. Never execute scenarios directly in
+those steps: the Docker CLI step starts separate restricted child containers
+without passing through any mounts or the socket. The same check script runs on
+ephemeral GitHub-hosted runners. Never remove the scenario's socket guard.
 
 [anonymous]: https://learn.microsoft.com/en-us/azure/container-registry/anonymous-pull-access
