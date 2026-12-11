@@ -54,4 +54,9 @@ proof that a subscription-level service is enabled.
 If cloud builds are unavailable for the subscription, report the failure and agree
 on an isolated builder. Do not silently provision a VM or enable admin credentials.
 
+ACR Tasks can build the image but its command steps mount the Docker socket.
+The scenario preflight correctly refuses that environment. Functional checks use
+restricted, mount-free disposable containers on an ephemeral GitHub-hosted runner;
+do not remove the socket guard to make an ACR command step pass.
+
 [anonymous]: https://learn.microsoft.com/en-us/azure/container-registry/anonymous-pull-access

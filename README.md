@@ -95,8 +95,10 @@ docker build --platform linux/amd64 -t cortex-detection-image:local .
 docker run --rm cortex-detection-image:local list
 ```
 
-The build runs unit tests without running detection scenarios. CI does the same,
-plus a dry-run smoke check. Tests do not establish agent detection efficacy.
+The build runs unit tests without running scenarios. CI adds dry-run smoke checks
+and functional checks inside restricted disposable containers on an ephemeral
+hosted runner. It never runs scenario actions directly on the runner host.
+These tests do not establish agent detection efficacy.
 
 For the dedicated Azure registry, see [deployment instructions](docs/publication.md).
 GitHub remains private; the released image's code and filesystem are public.

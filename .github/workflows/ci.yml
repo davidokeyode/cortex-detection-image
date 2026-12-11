@@ -19,3 +19,13 @@ jobs:
         run: |
           docker run --rm cortex-detection-image:ci list
           docker run --rm cortex-detection-image:ci run-all --dry-run
+      - name: Functional checks in isolated disposable containers (no Cortex detection claims)
+        shell: bash
+        run: |
+          set -euo pipefail
+          restrictions=(--rm --network none --cap-drop ALL --security-opt no-new-privileges
+            --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m
+            --memory 128m --cpus 0.5 --pids-limit 64)
+          docker run "${restrictions[@]}" cortex-detection-image:ci run loopback-shell --acknowledge-lab
+          docker run "${restrictions[@]}" cortex-detection-image:ci run web-child --acknowledge-lab
+          docker run "${restrictions[@]}" --user 0:0 cortex-detection-image:ci run synthetic-credentials --acknowledge-lab
