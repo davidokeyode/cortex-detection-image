@@ -45,6 +45,10 @@ can stay available without exposing an unchecked candidate or interrupting the
 previous release. The initially provisioned registry still starts with anonymous
 reads disabled.
 
+The PowerShell wrapper waits for the server-side task result with `--no-logs`.
+This avoids Windows Azure CLI encoding failures on scanner tables; it does not
+skip tests, scans, or waiting. Full logs remain attached to the printed ACR run ID.
+
 After those checks, enable anonymous pulls on the dedicated registry, then use a
 fresh credential-free client to fetch the actual image manifest **and blobs**.
 Compare digests and run a harmless smoke test against the immutable digest.

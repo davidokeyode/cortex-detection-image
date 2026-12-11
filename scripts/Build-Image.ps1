@@ -24,8 +24,12 @@ if ('cortex-detection-image' -in ($repositories | ConvertFrom-Json)) {
         throw 'A release or commit tag already exists. Use a new version and committed revision; never overwrite a release.'
     }
 }
+# Wait for server-side success without streaming Unicode scanner tables through Windows Azure CLI.
 & az acr run --registry $state.registryName --subscription $state.subscriptionId `
-    --file scripts/publish-task.yaml --platform linux/amd64 `
-    --set "version=$Version" --set "revision=$revision" $root
-if ($LASTEXITCODE -ne 0) { throw 'Gated build failed; no successful publication is asserted. Inspect the task log.' }
+    --file scripts/publish-task.yaml --platform linux/amd64 --no-logs `
+    --set "version=$Version" --set "revision=$revision" `
+    --query '{runId:runId,status:status,outputImages:outputImages}' --output json $root
+if ($LASTEXITCODE -ne 0) {
+    throw 'ACR command failed. Inspect the remote run status and logs before retrying; never overwrite an existing release.'
+}
 Write-Host 'Build, isolated functional checks and scans passed before push. Verify anonymous pull, save evidence, and lock the new tags.'
