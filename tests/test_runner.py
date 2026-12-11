@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -109,11 +110,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "timeout")
         child_pid = int(result["output"])
         status_path = Path(f"/proc/{child_pid}/status")
-        try:
-            status = status_path.read_text()
-        except FileNotFoundError:
-            return
-        self.assertIn("Z (zombie)", status)
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            try:
+                status = status_path.read_text()
+            except FileNotFoundError:
+                return
+            if "Z (zombie)" in status:
+                return
+            time.sleep(0.01)
+        self.fail("Descendant survived process-group termination.")
 
 
 class ScenarioBoundaryTests(unittest.TestCase):
