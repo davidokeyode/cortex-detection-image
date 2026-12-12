@@ -13,13 +13,14 @@ COPY www/ www/
 RUN apk add --no-cache build-base \
     && cc -O2 -Wall -Wextra -Werror -fPIE -pie -Wl,-z,relro,-z,now \
        -o fixtures/elf-marker fixtures/elf_marker.c \
+    && cp fixtures/elf-marker fixtures/c01_report_ptkutkyuqwertyuiopasdfghjklzxcvbnm1234567890 \
     && python3 -m unittest discover -s tests -v
 
 FROM runtime
 ARG REVISION=uncommitted
-ARG VERSION=0.1.0-preview.2
+ARG VERSION=0.1.0-preview.3
 LABEL org.opencontainers.image.title="Cortex Detection Image" \
-      org.opencontainers.image.description="Unofficial, benign Linux capability simulations. Cortex detection unverified." \
+      org.opencontainers.image.description="Unofficial benign Cortex Linux controls. Correlate every run with agent and cloud evidence." \
       org.opencontainers.image.version=$VERSION \
       org.opencontainers.image.revision=$REVISION
 COPY --from=checked /opt/cortex-detection-image/app/ app/
@@ -29,7 +30,8 @@ COPY README.md ./
 COPY docs/ docs/
 RUN cp fixtures/shadow.synthetic /etc/shadow \
     && chmod 0600 /etc/shadow \
-    && chmod 0555 www/probe.sh www/inert-php.sh fixtures/elf-marker \
+    && chmod 0555 www/probe.sh www/inert-php.sh www/synthetic-shadow.sh \
+       fixtures/elf-marker fixtures/c01_report_ptkutkyuqwertyuiopasdfghjklzxcvbnm1234567890 \
     && printf '%s\n' 'cortex-detection-image' > .image-marker \
     && python3 app/runner.py list
 USER 10001:10001

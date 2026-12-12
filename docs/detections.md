@@ -1,16 +1,21 @@
 # Detection evidence matrix
 
-All seven entries are **capability-documented, simulation-implemented,
-detection-unverified**. No exact alert title or rule identifier is asserted.
+Two controls produced **observed local agent security events** during isolated AKS
+qualification. The original seven entries remain **detection-unverified**; they
+produced no observed events in the L1 test. Console issue visibility is still
+unverified for all entries. Observed rule names below are not promises of future
+alert titles or results.
 The machine-readable [catalog](../app/catalog.json) is printed by `describe`.
 
 The primary evidence is Palo Alto's [Linux malware profile documentation][profile]
 and [Linux malware protection table][malware]. Profile options `Report` and `Block`
 control reporting/prevention; `Disabled` does neither. Record the effective setting,
-agent/content version, exclusions, and platform for each future test.
+agent/content version, exclusions, and platform for every test.
 
 | Scenario | Documented behavior | Implemented behavior | What still needs proof |
 | --- | --- | --- | --- |
+| `web-synthetic-credentials` | Behavioral/anti-webshell protection detects suspicious web-server activity; child-process protection examines suspicious process chains. | A real lighttpd CGI child execs `cat /etc/shadow` only after verifying the exact locked synthetic fixture. The loopback response is verified, never logged. | Qualification produced `webshell_sensitive_file_access`, rule ID `bioc.linux.webshell_file_access`, module ID 345, `blocked=false`. Agent logs confirmed successful cloud reporting. Visible issue and prevention require separate proof; no single profile switch is claimed as solely responsible. |
+| `agent-report-sanity` | Malicious Child Process Protection supports reporting on matched child-process rules. | Bash launches the original benign marker ELF at the basename recognized by the installed C01 Report Sanity rule. | Qualification produced `SHELL_RULES-C01 Report Sanity`, rule ID `c01_report`, module ID 319, `blocked=false`. This diagnostic rule is not a documented stable vendor test API; it may change. It is not malware classification or escape detection. |
 | `loopback-shell` | Reverse Shell Protection targets standard input/output redirection to network sockets. | `/bin/bash` redirects its streams to a fixed loopback receiver and prints one marker. No socket input is interpreted. | Whether this contained benign form is recognized; Cortex issue/module and prevention action. |
 | `web-child` | Malicious Child Process Protection examines known suspicious parent-child relationships. | A real lighttpd service spawns `/bin/sh`, whose fixed CGI handler runs `/usr/bin/id`. | Whether this particular relationship matches current built-in content. Legitimate CGI behavior may not alert. |
 | `synthetic-credentials` | Credential Gathering Protection targets credential access/harvesting in a causality chain. | Image-local `/etc/shadow`, containing only locked synthetic accounts, is verified, copied to private scratch, and removed. | Whether the current agent considers this chain suspicious. Simple file access is not assured to alert. |
@@ -25,10 +30,14 @@ documentation supports Malicious Child Process Protection in user mode, or kerne
 mode with kernel 4.4+. Do not infer exact minimum agent/content versions for the
 other modules where the source does not state them.
 
-The catalog distinguishes `behavioral-candidate`, `benign-control`,
+The catalog distinguishes `behavioral-positive-control`, `synthetic-reporting-control`,
+`behavioral-candidate`, `benign-control`,
 `inert-file-candidate`, and `os-denied-probe`. Do not promote controls to positive
 malware tests or OS denials to Cortex blocks. No documented, vendor-supported
-harmless Linux malware-verdict trigger was established for this release.
+harmless Linux malware-verdict trigger was established for this release. An exact
+EICAR file was written and removed in the isolated lab without execution; it did
+not produce a security event under L1 (on-write examination disabled), and is not
+included as a working positive test.
 
 The nsenter analytics page lists an activation period of 14 days, training period
 of 30 days, and XDR Agent data as required input. Those analytics details are not
@@ -45,6 +54,8 @@ requirements inferred for the separate Container Escaping Protection module.
   candidate and denied namespace probe above do not substitute for those tests.
 - Renamed processes, generic CPU loops, or fake wallet files presented as
   cryptominer detection tests. No safe faithful cryptominer trigger was qualified.
+  The explicitly labeled C01 sanity basename above is only a reporting diagnostic,
+  never a claim that the harmless ELF is malware.
 - Agentless, admission, posture, and image-vulnerability findings are not XDR
   runtime detection results.
 

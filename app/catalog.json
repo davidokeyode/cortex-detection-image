@@ -1,5 +1,51 @@
 [
   {
+    "id": "web-synthetic-credentials",
+    "title": "Web-server child reading synthetic credentials",
+    "module": "Behavioral Threat Protection / Anti Webshell Protection",
+    "action": "Verify the image's locked synthetic /etc/shadow, then make one loopback request to a fixed lighttpd CGI handler that execs cat to read that fixture. Verify the exact response without logging its contents.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md",
+    "agent_type": "Standard Linux",
+    "policy": "Lab Linux Malware profile: Global Behavioral Threat Protection Rules, Anti Webshell Protection and Malicious Child Process Protection = Report. Record actual effective settings and content.",
+    "root_required": true,
+    "test_kind": "behavioral-positive-control",
+    "required_executables": ["/usr/sbin/lighttpd", "/bin/sh", "/bin/cat"],
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "validation": {
+      "agent_version": "9.3.0.220",
+      "content_version": "2540-44615",
+      "local_security_event": "observed",
+      "observed_rule_name": "webshell_sensitive_file_access",
+      "observed_rule_id": "bioc.linux.webshell_file_access",
+      "cloud_issue": "unverified"
+    },
+    "limitation": "The isolated AKS qualification produced a behavioral security event with blocked=false, not a malware-file verdict. Console issue visibility and every new run require independent correlation. Exact matches depend on agent content and policy. Only locked synthetic accounts are read; no request input is evaluated."
+  },
+  {
+    "id": "agent-report-sanity",
+    "title": "Built-in child-process reporting sanity control",
+    "module": "Malicious Child Process Protection",
+    "action": "Invoke the original benign ELF fixture from Bash using the basename recognized by the installed C01 Report Sanity content rule. Keep the parent alive briefly and verify the fixed marker.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md",
+    "agent_type": "Standard Linux",
+    "policy": "Malicious Child Process Protection = Report, with the built-in C01 Report Sanity rule present in installed agent content. No custom rule or hash override is created.",
+    "root_required": false,
+    "test_kind": "synthetic-reporting-control",
+    "required_executables": ["/bin/bash", "/opt/cortex-detection-image/fixtures/c01_report_ptkutkyuqwertyuiopasdfghjklzxcvbnm1234567890"],
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "validation": {
+      "agent_version": "9.3.0.220",
+      "content_version": "2540-44615",
+      "local_security_event": "observed",
+      "observed_rule_name": "SHELL_RULES-C01 Report Sanity",
+      "observed_rule_id": "c01_report",
+      "cloud_issue": "unverified"
+    },
+    "limitation": "An empirical diagnostic-content test, not a documented stable vendor testing API. It produced a local container-attributed event in the qualification lab. It does not validate malware, reverse-shell or container-escape detection. Content can remove/change the rule and cloud filtering/deduplication can affect visibility; correlate every run."
+  },
+  {
     "id": "loopback-shell",
     "title": "Loopback shell stream redirection",
     "module": "Reverse Shell Protection",

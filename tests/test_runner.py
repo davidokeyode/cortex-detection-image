@@ -147,6 +147,49 @@ class ScenarioBoundaryTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             scenarios.validate_shadow(b"", b"")
 
+    def test_web_credential_control_refuses_unverified_fixture_and_modified_response(self):
+        fixture = (scenarios.ROOT / "fixtures" / "shadow.synthetic").read_bytes()
+        with patch.object(scenarios, "shadow_bytes", side_effect=RuntimeError("wrong fixture")):
+            with patch.object(scenarios, "web_response") as request:
+                with self.assertRaisesRegex(RuntimeError, "wrong fixture"):
+                    scenarios.web_synthetic_credentials()
+                request.assert_not_called()
+        with patch.object(scenarios, "shadow_bytes", return_value=fixture):
+            with patch.object(scenarios, "web_response", return_value=b"wrong"):
+                with self.assertRaisesRegex(RuntimeError, "exact locked-account"):
+                    scenarios.web_synthetic_credentials()
+            with patch.object(scenarios, "web_response", return_value=fixture) as request:
+                with redirect_stdout(io.StringIO()) as output:
+                    scenarios.web_synthetic_credentials()
+                request.assert_called_once_with("/synthetic-shadow.sh", fixture)
+                self.assertNotIn(fixture.decode(), output.getvalue())
+        handler = (scenarios.ROOT / "www" / "synthetic-shadow.sh").read_text()
+        self.assertNotIn("$", handler)
+        self.assertIn("exec /bin/cat /etc/shadow", handler)
+
+    def test_reporting_sanity_requires_exact_fixture_and_fixed_marker(self):
+        with patch.object(scenarios, "elf_bytes", return_value=b"fixture"):
+            with patch.object(Path, "read_bytes", return_value=b"wrong"):
+                with patch.object(scenarios.subprocess, "run") as run:
+                    with self.assertRaisesRegex(RuntimeError, "exact benign ELF"):
+                        scenarios.agent_report_sanity()
+                    run.assert_not_called()
+            with patch.object(Path, "read_bytes", return_value=b"fixture"):
+                response = subprocess.CompletedProcess([], 0, scenarios.ELF_MARKER, b"")
+                with patch.object(scenarios.subprocess, "run", return_value=response) as run:
+                    with redirect_stdout(io.StringIO()) as output:
+                        scenarios.agent_report_sanity()
+                    self.assertEqual(run.call_args.args[0][:4], ["/bin/bash", "--noprofile", "--norc", "-c"])
+                    self.assertIn(str(scenarios.SANITY_PATH), run.call_args.args[0][4])
+                    self.assertLess(run.call_args.kwargs["timeout"], runner.TIMEOUT_SECONDS)
+                    self.assertIn("not a malware verdict", output.getvalue())
+                    response.stdout = b"wrong"
+                    with self.assertRaisesRegex(RuntimeError, "unexpected response"):
+                        scenarios.agent_report_sanity()
+                with patch.object(scenarios.subprocess, "run", side_effect=subprocess.CalledProcessError(1, [])):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        scenarios.agent_report_sanity()
+
     def test_catalog_maps_to_implemented_actions_and_qualifies_claims(self):
         entries = runner.catalog()
         self.assertEqual(set(entries), set(scenarios.ACTIONS))

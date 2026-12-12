@@ -16,6 +16,7 @@ LOOPBACK = "127.0.0.1"
 MARKER = b"cortex-detection-image-loopback\n"
 ELF_MARKER = b"cortex-detection-image-benign-elf\n"
 ELF_PATH = ROOT / "fixtures" / "elf-marker"
+SANITY_PATH = ROOT / "fixtures" / "c01_report_ptkutkyuqwertyuiopasdfghjklzxcvbnm1234567890"
 
 
 def shell_command(port):
@@ -122,17 +123,30 @@ def validate_shadow(actual, expected):
         raise RuntimeError("Credential file is not the exact locked-account fixture; refusing access.")
 
 
-def synthetic_credentials():
+def shadow_bytes():
     source = Path("/etc/shadow")
     if source.is_symlink() or source.stat().st_size > 1024:
         raise RuntimeError("Unexpected credential-file metadata; refusing access.")
     expected = (ROOT / "fixtures" / "shadow.synthetic").read_bytes()
     validate_shadow(source.read_bytes(), expected)
+    return expected
+
+
+def synthetic_credentials():
+    expected = shadow_bytes()
     with tempfile.TemporaryDirectory(prefix="cortex-detection-image-", dir="/tmp") as directory:
         destination = Path(directory) / "shadow-copy"
-        subprocess.run(["/bin/cp", "--", str(source), str(destination)], check=True, timeout=4)
+        subprocess.run(["/bin/cp", "--", "/etc/shadow", str(destination)], check=True, timeout=4)
         validate_shadow(destination.read_bytes(), expected)
     print("Locked-account fixture copied and removed; contents not logged.")
+
+
+def web_synthetic_credentials():
+    expected = shadow_bytes()
+    received = web_response("/synthetic-shadow.sh", expected)
+    validate_shadow(received, expected)
+    print("Web-server child read only verified locked synthetic accounts over loopback; contents not logged. "
+          "Correlate the run with an independent Cortex security event.")
 
 
 def validate_elf(data):
@@ -155,6 +169,21 @@ def elf_execution():
         raise RuntimeError("The benign ELF fixture produced an unexpected response.")
     print(f"Benign ELF executed; sha256={hashlib.sha256(data).hexdigest()}. "
           "This is an examination control, not a malware verdict.")
+
+
+def agent_report_sanity():
+    if SANITY_PATH.read_bytes() != elf_bytes():
+        raise RuntimeError("The reporting sanity executable is not the exact benign ELF fixture.")
+    # Keep the Bash parent alive for event attribution; do not exec the last child.
+    result = subprocess.run(
+        ["/bin/bash", "--noprofile", "--norc", "-c",
+         f'{SANITY_PATH}; status=$?; sleep 2; exit "$status"'],
+        capture_output=True, check=True, timeout=8,
+    )
+    if result.stdout != ELF_MARKER or result.stderr:
+        raise RuntimeError("The reporting sanity fixture produced an unexpected response.")
+    print("Built-in C01 reporting sanity action completed using a benign executable. "
+          "This is a synthetic pipeline check, not a malware verdict; correlate agent and cloud evidence.")
 
 
 def elf_write():
@@ -214,6 +243,8 @@ def escape_nsenter():
 
 
 ACTIONS = {
+    "web-synthetic-credentials": web_synthetic_credentials,
+    "agent-report-sanity": agent_report_sanity,
     "loopback-shell": loopback_shell,
     "web-child": web_child,
     "synthetic-credentials": synthetic_credentials,

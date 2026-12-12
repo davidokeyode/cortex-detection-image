@@ -1,7 +1,34 @@
 # Verification status and AKS checklist
 
-**Cortex detections: unverified.** Local unit tests, cloud builds, image scans,
-and anonymous pulls establish different properties, not agent efficacy.
+**Local detections observed for two qualification controls; Cortex issues UI
+unverified.** Unit tests, cloud builds, image scans, and anonymous pulls establish
+different properties, not agent efficacy.
+
+## AKS qualification observations
+
+The isolated Standard Linux agent lab used agent **9.3.0.220**, content
+**2540-44615**, a healthy user-mode Sensor2, and a lab-only L1 Report policy.
+General EDR collection remained disabled. No custom rule, hash block, live
+malware, host escape, or policy change was used to force these results.
+
+| Control | Observed result |
+| --- | --- |
+| Web-server child reading verified synthetic `/etc/shadow` | `webshell_sensitive_file_access`, rule `bioc.linux.webshell_file_access`, module 345, `blocked=false`; successful cloud security-event reporting confirmed in agent logs. |
+| Benign ELF using the installed C01 sanity basename | `SHELL_RULES-C01 Report Sanity`, rule `c01_report`, module 319, `blocked=false`; container attribution present. |
+| Original seven preview scenarios | Actions completed, but no local security events observed. The original ELF was examined with an Unknown result, not a malware verdict. |
+| Exact EICAR marker written, held, and removed without execution | No local security event under the L1 policy; on-write modules were disabled. Not qualified as a working Linux malware test. |
+
+These are observations from qualification probes; validate the exact published
+image independently. Preserve run IDs, event IDs, timestamps, image digest and
+pod/container identities outside the public source/image. A server HTTP 200 and
+successful report log are delivery evidence, **not proof that an issue appears
+in the console**. Extended EDR upload was separately skipped because EDR was
+disabled; do not confuse that with security-event reporting.
+
+For the positive controls, start with Report and the same enabled behavioral
+modules. Check the installed sanity rule before relying on that diagnostic.
+Content changes, policy exclusions, cloud filtering and deduplication can affect
+new runs. The runner cannot query Cortex and never marks its own output detected.
 
 ## Phase 1 evidence
 
@@ -49,6 +76,13 @@ this document does not predeclare them successful.
 
 ## Interpret the additional probes correctly
 
+- `web-synthetic-credentials` is a behavioral positive control qualified against
+  a real web-server process chain. It requires container UID 0 without capabilities.
+  Both the source and response must match the locked fixture. No real secrets or
+  arbitrary HTTP request values are accessed.
+- `agent-report-sanity` validates a synthetic reporting path, not malicious-file
+  classification. The original benign executable is installed under a diagnostic
+  basename in the read-only image. No agent rules or policy files are modified.
 - `elf-execution` and `elf-write` are benign controls. Correlate their logged hash
   with agent evidence if available. A clean run alone cannot establish that
   scanning occurred; an unknown-file policy block is not a malware verdict.
@@ -66,6 +100,12 @@ policy. If a benign simulation does not match built-in content, refine it within
 the safety boundary or remove it; do not add a custom rule to manufacture success.
 
 Source visibility and a verified release both require separate approval.
+
+On AKS, an `emptyDir` with `medium: Memory` and `sizeLimit` does not itself promise
+`noexec,nosuid,nodev`, and pod PID limits must also be checked. The lab staged
+closed-gate Jobs and used an administrator-scoped node operation to set and verify
+those restrictions on the exact test containers before execution. That setup was
+not part of an escape scenario. Do not weaken restrictions to bypass this check.
 
 [compatibility]: https://cortex-docs.paloaltonetworks.com/compatibility-matrix/readme/kubernetes-platforms-supported.md
 [install]: https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.4-cortex-xdr-agent-admin-guide/cortex-xdr-agent-for-linux/install-the-cortex-xdr-agent-for-kubernetes-hosts.md

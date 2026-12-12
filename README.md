@@ -1,18 +1,22 @@
 # Cortex Detection Image
 
-An **unofficial, detection-unverified preview** of benign Linux behavior simulations
+An **unofficial preview** of benign Linux detection controls and behavior simulations
 for evaluating built-in Palo Alto Networks Cortex XDR agent protections in Cortex
 Cloud. This project is not a Palo Alto Networks product or certification.
 
 **A successful script is not a successful detection.** These scenarios map to
-documented Linux capabilities, but their exact alert/prevention behavior has not
-been verified on AKS. The image contains no Cortex agent, tenant credentials,
+documented Linux capabilities. Two controls produced actual agent security events
+in an isolated AKS qualification lab; **Cortex console issue visibility is not yet
+verified**. The original seven scenarios did not produce observed security events
+under that lab's L1 policy. The image contains no Cortex agent, tenant credentials,
 custom detection rules, live malware, or externally accessible command listener.
 
 ## Scenarios
 
 | ID | Built-in Linux capability | Container action |
 | --- | --- | --- |
+| `web-synthetic-credentials` | Behavioral Threat Protection / Anti Webshell Protection | A real web-server child reads only verified locked synthetic accounts. **Observed rule: `webshell_sensitive_file_access`.** Requires container UID 0. |
+| `agent-report-sanity` | Malicious Child Process Protection | A benign ELF invokes the installed C01 reporting sanity rule. **Synthetic pipeline control, not malware detection.** |
 | `loopback-shell` | Reverse Shell Protection | Fixed shell output over loopback; no commands received or evaluated. |
 | `web-child` | Malicious Child Process Protection | A real lighttpd worker invokes a fixed shell CGI handler and `id`, through one local request. |
 | `synthetic-credentials` | Credential Gathering Protection | Copy and remove a known synthetic, locked-account credential fixture; no contents logged. Requires explicit container UID 0. |
@@ -24,6 +28,14 @@ custom detection rules, live malware, or externally accessible command listener.
 See the [evidence matrix](docs/detections.md), [safety boundaries](docs/safety.md),
 and [verification guide](docs/validation.md). There is no guarantee that every
 benign instance of a documented behavior triggers the agent.
+
+**Start with `web-synthetic-credentials` in Report mode.** This produced an actual
+behavioral event, and the agent confirmed successful cloud reporting. The separate
+`agent-report-sanity` control depends on an installed diagnostic rule; it is not a
+documented stable vendor API. Both were qualified on Standard Linux agent
+9.3.0.220, content 2540-44615, with user-mode protection. This does not guarantee a
+new run or another version will alert. The catalog's `validation` records prior
+observations; `detection_status: unverified` always describes the current run.
 
 The ELF controls exercise file-write/execution paths; they do **not** validate a
 malicious-file verdict. The namespace probe provides escape-related process
@@ -55,14 +67,14 @@ docker run --rm --network none --cap-drop ALL \
   --security-opt no-new-privileges --read-only \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
   --memory 128m --cpus 0.5 --pids-limit 64 \
-  IMAGE run loopback-shell --acknowledge-lab
+  IMAGE run agent-report-sanity --acknowledge-lab
 ```
 
-Use the same restrictions for `web-child`, `elf-execution`, `elf-write`, and
+Use the same restrictions for `loopback-shell`, `web-child`, `elf-execution`, `elf-write`, and
 `webshell-file`. All listeners bind only to loopback
 inside the container; do not publish ports. `--network none` still permits loopback.
 
-The synthetic credential and namespace-probe scenarios require an explicit root
+Both synthetic credential scenarios and the namespace probe require an explicit root
 user **inside the container**, with all capabilities still dropped:
 
 ```sh
@@ -70,7 +82,7 @@ docker run --rm --user 0:0 --network none --cap-drop ALL \
   --security-opt no-new-privileges --read-only \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
   --memory 128m --cpus 0.5 --pids-limit 64 \
-  IMAGE run synthetic-credentials --acknowledge-lab
+  IMAGE run web-synthetic-credentials --acknowledge-lab
 ```
 
 To run the denied namespace probe, use the same command with `run escape-nsenter`.
@@ -80,7 +92,7 @@ succeed. PID 1 must remain the image's default Python runner.
 For a terminal menu, replace `run ... --acknowledge-lab` with `menu` and add `-it`.
 The menu requires confirmation before each selected action.
 
-`run-all --acknowledge-lab` is serial and stops on any error. Running all seven
+`run-all --acknowledge-lab` is serial and stops on any error. Running all nine
 requires explicit container UID 0. Cortex may terminate the whole causality chain,
 including the runner; **use one disposable container per scenario for reliable
 evidence collection**, rather than expecting later scenarios to run after prevention.
@@ -123,10 +135,11 @@ These tests do not establish agent detection efficacy.
 For the dedicated Azure registry, see [deployment instructions](docs/publication.md).
 GitHub remains private; the released image's code and filesystem are public.
 
-## Next phase
+## AKS validation status
 
-Create an isolated AKS cluster, install the supported tenant-generated Cortex XDR
-DaemonSet/Helm package separately, confirm license/policies/content/agent health,
-and correlate actual Cortex issues and prevention results per scenario.
-Follow [the validation checklist](docs/validation.md). Do not advertise verified
-coverage or make the source public until that review and explicit approval.
+The dedicated AKS lab and separately installed Cortex agent are healthy. The
+qualification controls produced local security events without weakening isolation,
+adding custom rules, or changing the tenant policy. Next, correlate these with
+visible Cortex issues and test prevention separately under a lab-only policy.
+Follow [the validation checklist and results](docs/validation.md). Do not advertise
+malware/escape coverage or make the source public without that review and approval.

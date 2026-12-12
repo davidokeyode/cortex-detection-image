@@ -19,9 +19,10 @@ run_scenario() {
         "$@" "$image" run "$scenario" --acknowledge-lab
 }
 
-for scenario in loopback-shell web-child elf-execution elf-write webshell-file; do
+for scenario in agent-report-sanity loopback-shell web-child elf-execution elf-write webshell-file; do
     run_scenario "$scenario"
 done
 run_scenario synthetic-credentials --user 0:0
+run_scenario web-synthetic-credentials --user 0:0
 run_scenario escape-nsenter --user 0:0
-echo 'PASS: seven isolated scenarios completed; Cortex examination, detection and prevention remain unverified.'
+echo 'PASS: nine isolated scenarios completed; this build check does not establish Cortex detection.'
