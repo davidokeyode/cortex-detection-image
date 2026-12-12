@@ -7,7 +7,8 @@ different properties, not agent efficacy.
 ## AKS qualification observations
 
 The isolated Standard Linux agent lab used agent **9.3.0.220**, content
-**2540-44615**, a healthy user-mode Sensor2, and a lab-only L1 Report policy.
+**2540-44615**, a healthy user-mode Sensor2, and a lab-only L1 policy with the
+tested behavioral responses set to Report.
 General EDR collection remained disabled. No custom rule, hash block, live
 malware, host escape, or policy change was used to force these results.
 
@@ -16,7 +17,39 @@ malware, host escape, or policy change was used to force these results.
 | Web-server child reading verified synthetic `/etc/shadow` | `webshell_sensitive_file_access`, rule `bioc.linux.webshell_file_access`, module 345, `blocked=false`; successful cloud security-event reporting confirmed in agent logs. |
 | Benign ELF using the installed C01 sanity basename | `SHELL_RULES-C01 Report Sanity`, rule `c01_report`, module 319, `blocked=false`; container attribution present. |
 | Original seven preview scenarios | Actions completed, but no local security events observed. The original ELF was examined with an Unknown result, not a malware verdict. |
-| Exact EICAR marker written, held, and removed without execution | No local security event under the L1 policy; on-write modules were disabled. Not qualified as a working Linux malware test. |
+| Exact EICAR marker written, held, and removed without execution | No local security event observed. The cause was not established; do not attribute it to disabled on-write examination. Not qualified as a working Linux malware test. |
+
+### File-examination configuration correction
+
+The operator supplied profile screenshots confirming these selections:
+
+| Setting | Screenshot-confirmed configuration |
+| --- | --- |
+| Local File Threat Examination | Enabled |
+| Local File Threat: Terminate Malicious Processes | Use Default (Enabled) |
+| Local File Threat: Quarantine Malicious Files | Use Default (Enabled) |
+| On-write File Examination: ELF files | Enabled |
+| ELF Execution Examination | Report |
+| Unknown ELF action / cloud upload / grayware | Run Local Analysis / Enabled / Disabled (inherited defaults) |
+
+Earlier statements that local PHP and on-write ELF examination were disabled or
+outside the L1 scope were unsupported assumptions and are withdrawn. The
+screenshots establish profile configuration, not an independently verified
+historical endpoint-policy snapshot. Do not infer that the settings changed
+between tests.
+
+With these modules enabled and applied, `webshell-file` and `elf-write` are
+relevant file-examination candidates/controls. Their completion without an issue
+does not prove inspection or a malicious verdict: the PHP is inert and the ELF
+is benign. The successful Anti Webshell behavioral control remains separate
+evidence, not validation of Local File Threat Examination. The earlier ELF
+execution run did show examination with an Unknown local result.
+
+This is not a wholly report-only profile. Local File Threat Examination retains
+enabled remediation defaults, and the [on-write ELF documentation][profile]
+describes quarantine when a malicious file is detected. ELF Execution's Report
+setting does not override other modules. EICAR is not an ELF file; enabling ELF
+on-write inspection alone does not establish support for that test marker.
 
 The two controls were subsequently repeated successfully from
 `0.1.0-preview.3`, digest
@@ -130,3 +163,4 @@ not part of an escape scenario. Do not weaken restrictions to bypass this check.
 
 [compatibility]: https://cortex-docs.paloaltonetworks.com/compatibility-matrix/readme/kubernetes-platforms-supported.md
 [install]: https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.4-cortex-xdr-agent-admin-guide/cortex-xdr-agent-for-linux/install-the-cortex-xdr-agent-for-kubernetes-hosts.md
+[profile]: https://cortex-docs.paloaltonetworks.com/cortex-cloud-runtime-security/endpoint-security/install-and-manage-endpoints/set-up-endpoint-protection/set-up-endpoint-profiles-and-exception-rules/set-up-malware-prevention-profiles.md

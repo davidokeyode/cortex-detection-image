@@ -43,8 +43,13 @@ The catalog distinguishes `behavioral-positive-control`, `synthetic-reporting-co
 malware tests or OS denials to Cortex blocks. No documented, vendor-supported
 harmless Linux malware-verdict trigger was established for this release. An exact
 EICAR file was written and removed in the isolated lab without execution; it did
-not produce a security event under L1 (on-write examination disabled), and is not
-included as a working positive test.
+not produce a security event, and is not included as a working positive test.
+The earlier explanation that on-write examination was disabled is withdrawn:
+profile screenshots show Local File Threat Examination and on-write ELF
+examination enabled, with ELF Execution Examination set to Report. See the
+[configuration correction](validation.md#file-examination-configuration-correction).
+The cause of the EICAR non-detection was not established. The marker is not an
+ELF file, so ELF on-write support alone does not establish EICAR coverage.
 
 The nsenter analytics page lists an activation period of 14 days, training period
 of 30 days, and XDR Agent data as required input. Those analytics details are not
