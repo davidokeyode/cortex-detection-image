@@ -114,7 +114,7 @@ class RunnerTests(unittest.TestCase):
         while time.monotonic() < deadline:
             try:
                 status = status_path.read_text()
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
                 return
             if "Z (zombie)" in status:
                 return
