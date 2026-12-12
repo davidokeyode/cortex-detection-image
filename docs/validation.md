@@ -18,9 +18,13 @@ malware, host escape, or policy change was used to force these results.
 | Original seven preview scenarios | Actions completed, but no local security events observed. The original ELF was examined with an Unknown result, not a malware verdict. |
 | Exact EICAR marker written, held, and removed without execution | No local security event under the L1 policy; on-write modules were disabled. Not qualified as a working Linux malware test. |
 
-These are observations from qualification probes; validate the exact published
-image independently. Preserve run IDs, event IDs, timestamps, image digest and
-pod/container identities outside the public source/image. A server HTTP 200 and
+The two controls were subsequently repeated successfully from
+`0.1.0-preview.3`, digest
+`sha256:3f256309c267b5b1a3a8178cf9c2d45b9e954ddcb9858bc85c41fefc8705e49d`.
+Both produced new security events with matching runtime container IDs, and both
+reports received HTTP 200 with an explicit successful cloud-report log.
+Preserve run IDs, event IDs, timestamps, image digest and pod/container identities
+outside the public source/image. A server HTTP 200 and
 successful report log are delivery evidence, **not proof that an issue appears
 in the console**. Extended EDR upload was separately skipped because EDR was
 disabled; do not confuse that with security-event reporting.
