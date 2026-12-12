@@ -6,8 +6,10 @@ Cloud. This project is not a Palo Alto Networks product or certification.
 
 **A successful script is not a successful detection.** These scenarios map to
 documented Linux capabilities. Two controls produced actual agent security events
-in an isolated AKS qualification lab; **Cortex console issue visibility is not yet
-verified**. The original seven scenarios did not produce observed security events
+in an isolated AKS qualification lab. Console screenshots confirm **two High
+Anti Webshell Protection issues and two Medium Suspicious Process Creation issues**
+with matching node and timestamps after two runs of each control. The original
+seven scenarios did not produce observed security events
 under that lab's L1 policy. The image contains no Cortex agent, tenant credentials,
 custom detection rules, live malware, or externally accessible command listener.
 
@@ -139,7 +141,8 @@ GitHub remains private; the released image's code and filesystem are public.
 
 The dedicated AKS lab and separately installed Cortex agent are healthy. The
 qualification controls produced local security events without weakening isolation,
-adding custom rules, or changing the tenant policy. Next, correlate these with
-visible Cortex issues and test prevention separately under a lab-only policy.
+adding custom rules, or changing the tenant policy. Console issue titles, node and
+timestamps are screenshot-confirmed; individual tenant issue IDs were not supplied.
+Prevention must still be tested separately under a lab-only policy.
 Follow [the validation checklist and results](docs/validation.md). Do not advertise
 malware/escape coverage or make the source public without that review and approval.

@@ -1,7 +1,7 @@
 # Verification status and AKS checklist
 
-**Local detections observed for two qualification controls; Cortex issues UI
-unverified.** Unit tests, cloud builds, image scans, and anonymous pulls establish
+**Two controls produced agent detections and cloud reports; matching Cortex issues
+are screenshot-confirmed.** Unit tests, cloud builds, image scans, and anonymous pulls establish
 different properties, not agent efficacy.
 
 ## AKS qualification observations
@@ -28,6 +28,23 @@ outside the public source/image. A server HTTP 200 and
 successful report log are delivery evidence, **not proof that an issue appears
 in the console**. Extended EDR upload was separately skipped because EDR was
 disabled; do not confuse that with security-event reporting.
+
+The operator then supplied console screenshots showing four XDR Agent issues
+on the protected lab node:
+
+| Displayed observation time, 12 December 2026 | Issue title | Severity | Run |
+| --- | --- | --- | --- |
+| 16:15:49 | Suspicious Process Creation | Medium | Qualification sanity control |
+| 16:30:35 | Anti Webshell Protection - 1756707508 | High | Qualification web-credential control |
+| 16:40:38 | Anti Webshell Protection - 1756707508 | High | Published-image web-credential control |
+| 16:42:09 | Suspicious Process Creation | Medium | Published-image sanity control |
+
+The displayed times match the corresponding agent UTC timestamps to the second.
+This is screenshot confirmation by node, time and title, not an API lookup or a
+tenant issue-ID match; individual issue IDs were not supplied. The console's
+Malware category does not establish a malicious-file verdict. No blocking or
+container-escape detection is inferred. Screenshots and raw tenant evidence remain
+outside the source repository and image.
 
 For the positive controls, start with Report and the same enabled behavioral
 modules. Check the installed sanity rule before relying on that diagnostic.

@@ -18,9 +18,11 @@
       "local_security_event": "observed",
       "observed_rule_name": "webshell_sensitive_file_access",
       "observed_rule_id": "bioc.linux.webshell_file_access",
-      "cloud_issue": "unverified"
+      "cloud_issue": "screenshot-confirmed",
+      "observed_issue_title": "Anti Webshell Protection - 1756707508",
+      "observed_issue_severity": "High"
     },
-    "limitation": "The isolated AKS qualification produced a behavioral security event with blocked=false, not a malware-file verdict. Console issue visibility and every new run require independent correlation. Exact matches depend on agent content and policy. Only locked synthetic accounts are read; no request input is evaluated."
+    "limitation": "The isolated AKS qualification produced a behavioral security event with blocked=false, not a malware-file verdict. Console screenshots confirm matching node, timestamps and issue titles after two runs; individual tenant issue IDs were not supplied. Every new run requires independent correlation. Exact matches depend on agent content and policy. Only locked synthetic accounts are read; no request input is evaluated."
   },
   {
     "id": "agent-report-sanity",
@@ -41,7 +43,9 @@
       "local_security_event": "observed",
       "observed_rule_name": "SHELL_RULES-C01 Report Sanity",
       "observed_rule_id": "c01_report",
-      "cloud_issue": "unverified"
+      "cloud_issue": "screenshot-confirmed",
+      "observed_issue_title": "Suspicious Process Creation",
+      "observed_issue_severity": "Medium"
     },
     "limitation": "An empirical diagnostic-content test, not a documented stable vendor testing API. It produced a local container-attributed event in the qualification lab. It does not validate malware, reverse-shell or container-escape detection. Content can remove/change the rule and cloud filtering/deduplication can affect visibility; correlate every run."
   },

@@ -2,9 +2,16 @@
 
 Two controls produced **observed local agent security events** during isolated AKS
 qualification. The original seven entries remain **detection-unverified**; they
-produced no observed events in the L1 test. Console issue visibility is still
-unverified for all entries. Observed rule names below are not promises of future
+produced no observed events in the L1 test. Console screenshots confirm matching
+node, timestamps and issue titles for the two new controls, with two issues each
+after two runs.
+Individual tenant issue IDs were not supplied. Observed rule names below are not promises of future
 alert titles or results.
+
+The observed console titles were **Anti Webshell Protection - 1756707508** (High)
+and **Suspicious Process Creation** (Medium), both detected through **XDR Agent**.
+The console categorizes both as Malware; this is not evidence of a malicious-file
+classification. The controls use only harmless fixtures.
 The machine-readable [catalog](../app/catalog.json) is printed by `describe`.
 
 The primary evidence is Palo Alto's [Linux malware profile documentation][profile]
@@ -14,8 +21,8 @@ agent/content version, exclusions, and platform for every test.
 
 | Scenario | Documented behavior | Implemented behavior | What still needs proof |
 | --- | --- | --- | --- |
-| `web-synthetic-credentials` | Behavioral/anti-webshell protection detects suspicious web-server activity; child-process protection examines suspicious process chains. | A real lighttpd CGI child execs `cat /etc/shadow` only after verifying the exact locked synthetic fixture. The loopback response is verified, never logged. | Qualification produced `webshell_sensitive_file_access`, rule ID `bioc.linux.webshell_file_access`, module ID 345, `blocked=false`. Agent logs confirmed successful cloud reporting. Visible issue and prevention require separate proof; no single profile switch is claimed as solely responsible. |
-| `agent-report-sanity` | Malicious Child Process Protection supports reporting on matched child-process rules. | Bash launches the original benign marker ELF at the basename recognized by the installed C01 Report Sanity rule. | Qualification produced `SHELL_RULES-C01 Report Sanity`, rule ID `c01_report`, module ID 319, `blocked=false`. This diagnostic rule is not a documented stable vendor test API; it may change. It is not malware classification or escape detection. |
+| `web-synthetic-credentials` | Behavioral/anti-webshell protection detects suspicious web-server activity; child-process protection examines suspicious process chains. | A real lighttpd CGI child execs `cat /etc/shadow` only after verifying the exact locked synthetic fixture. The loopback response is verified, never logged. | Qualification produced `webshell_sensitive_file_access`, rule ID `bioc.linux.webshell_file_access`, module ID 345, `blocked=false`. Agent logs confirmed successful cloud reporting; the operator confirmed Anti Webshell protection issues. Prevention requires separate proof; no single profile switch is claimed as solely responsible. |
+| `agent-report-sanity` | Malicious Child Process Protection supports reporting on matched child-process rules. | Bash launches the original benign marker ELF at the basename recognized by the installed C01 Report Sanity rule. | Qualification produced `SHELL_RULES-C01 Report Sanity`, rule ID `c01_report`, module ID 319, `blocked=false`; the operator confirmed Suspicious Process creation issues. This diagnostic rule is not a documented stable vendor test API; it may change. It is not malware classification or escape detection. |
 | `loopback-shell` | Reverse Shell Protection targets standard input/output redirection to network sockets. | `/bin/bash` redirects its streams to a fixed loopback receiver and prints one marker. No socket input is interpreted. | Whether this contained benign form is recognized; Cortex issue/module and prevention action. |
 | `web-child` | Malicious Child Process Protection examines known suspicious parent-child relationships. | A real lighttpd service spawns `/bin/sh`, whose fixed CGI handler runs `/usr/bin/id`. | Whether this particular relationship matches current built-in content. Legitimate CGI behavior may not alert. |
 | `synthetic-credentials` | Credential Gathering Protection targets credential access/harvesting in a causality chain. | Image-local `/etc/shadow`, containing only locked synthetic accounts, is verified, copied to private scratch, and removed. | Whether the current agent considers this chain suspicious. Simple file access is not assured to alert. |
