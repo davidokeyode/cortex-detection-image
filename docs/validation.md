@@ -1,10 +1,10 @@
 # Verification status and AKS checklist
 
-**The two existing controls and the new official vendor ELF prototype produced
+**All three actions in the exact published preview5 digest produced
 operator-confirmed Cortex issues.** Unit tests, cloud builds, image scans, and anonymous pulls establish
 different properties, not agent efficacy.
 
-## Preview5 candidate: real file-examination evidence
+## Preview5: real file-examination evidence
 
 An explicitly approved write-only download of Palo Alto's official WildFire ELF
 test file produced two fresh container-correlated security events at
@@ -25,9 +25,68 @@ address, hostname pinning, normal TLS certificate validation and a temporary
 pod-selected `/32` TCP-443 NetworkPolicy. The exception was removed immediately
 after the request. No protection or cluster-wide networking setting was changed.
 
-This prototype qualifies the candidate procedure, **not yet a new release
-digest**. Preview5 contains the additional consent-gated downloader rather than
-redistributing the sample. Its exact digest must be independently tested.
+Preview5 contains the additional consent-gated downloader rather than
+redistributing the sample. The exact published digest was subsequently tested:
+
+```text
+dopubliccr.azurecr.io/cortex-detection-image@sha256:7ca3e68249716b7c5bf364fae2f89be2d29f284fa1abb3a9ceb8c3f5ea9ce6b0
+```
+
+Image source: `2492e4077bc3d50a86cfc4621653ee031ba12f12`.
+Agent/content and selected applied profile stayed unchanged. Each action ran
+in a fresh restricted container, with actual container and image attribution.
+
+| UTC, 13 December 2026 | Scenario | New issue confirmed by operator |
+| --- | --- | --- |
+| 08:39:26 | `vendor-elf-onwrite` | Local Analysis Malware |
+| 08:40:47 | `web-synthetic-credentials` | Anti Webshell Protection |
+| 08:41:21 | `agent-report-sanity` | Suspicious Process Creation |
+
+The vendor sample had a new hash and reproduced both examination events.
+All four local events had `blocked=false` and cloud acknowledgements. The
+operator supplied a distinct matching issue ID for each action; private evidence
+retains those mappings. This is operator confirmation, not an API lookup.
+
+ACR build `dbj` passed 21 Linux unit tests, the offline functional checks,
+vendor-consent/no-egress-failure checks, experimental-file exclusion, and the
+High/Critical vulnerability and secret-scan gates. A fresh GitHub-hosted runner
+verified anonymous uncached pull and the same functional checks. The version
+and image-source tags are locked. Source documentation records the later
+qualification without rebuilding the immutable image.
+
+## Additional live experiments, not release claims
+
+All used deny-all networking, dropped capabilities, no host namespace or mounts,
+verified noexec scratch, 64 PIDs, 128 MiB memory and a 0.5-CPU limit. No protection
+profile change was made.
+
+- A fixed shell connected only to its own pod IP instead of loopback: completed,
+  no new correlated event.
+- A real web-server child attempted to enter container PID 1's namespaces:
+  Linux denied the call, no new correlated Cortex event. It could not reach host
+  namespaces and is not an escape success.
+- The real `unshadow` utility read only verified locked synthetic accounts,
+  directly and through a real lighttpd CGI chain: both completed, no new
+  correlated event. No real credentials were accessed or logged.
+- A glibc lighttpd process loaded an original fixed library which performed
+  `getpid`, then `execve` of `/usr/bin/touch` with one fixed empty scratch-file
+  target, from anonymous executable memory: completed, no new correlated event.
+  The first attempt used a stdout marker that lighttpd did not preserve; a
+  corrected scratch-file marker established actual execution. No arbitrary
+  payload, vulnerable service, privilege escalation or host change was used.
+- An explicitly approved original-source XMRig build ran a genuine embedded
+  offline GhostRider benchmark for **8.12 seconds**, one worker, no external pool
+  or wallet, and no huge pages/MSR/device access. Output established hashing
+  progress (480 hashes at the last periodic update). It generated **module 311
+  file-analysis evidence**, not a Cryptominers Protection event. It therefore
+  does not qualify that dedicated module. An earlier `--stress` attempt failed
+  to establish offline hashing; upstream documents that mode requires internet.
+  Deny-all was never relaxed for either miner attempt.
+
+The temporary glibc/miner experiment images and all seven owned test namespaces
+were removed. Agent health remained `Health ok` and the node Ready. The cluster
+itself remains running. No dedicated credential-gathering, cryptominer, escape
+or exploit-module positive test is claimed or added to the released image.
 
 ## Preview4 release boundary
 

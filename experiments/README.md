@@ -59,3 +59,16 @@ Enabling telemetry alone does not prove an immediate issue will be created.
 Credential gathering and container escaping remain the distinct archived targets
 above. The successful Anti Webshell issue is not reassigned to the credential
 module. See the [current configuration and platform distinctions](../docs/profiles.md#additional-supported-protections-not-yet-qualified-tests).
+
+## Subsequent live investigations
+
+The [validation report](../docs/validation.md#additional-live-experiments-not-release-claims)
+records new pod-IP shell, web-originated namespace, real synthetic `unshadow`,
+glibc fixed-memory execution and explicitly approved offline XMRig tests.
+The actual miner generated file-analysis evidence, not a Cryptominers Protection
+event; the other dedicated-module candidates did not create correlated events.
+They were not promoted. Temporary experimental images were deleted after testing.
+
+The official vendor ELF write-only procedure did create a new matching malware
+issue, repeated from preview5's exact digest. That procedure alone was promoted
+as `vendor-elf-onwrite`, with separate download consent and vendor-only egress.

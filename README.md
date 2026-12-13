@@ -6,9 +6,10 @@ Networks product or certification.
 
 ## Release scope: issue-confirmed controls only
 
-The preview5 candidate adds a write-only official vendor ELF test to the two
-existing issue-confirmed controls. Its prototype created **Local Analysis Malware**
-and was confirmed by the operator; the new image digest still needs qualification.
+Preview5 adds a write-only official vendor ELF test to the two existing controls.
+The prototype and the exact published preview5 digest both created
+**Local Analysis Malware**. All three actions in that digest have new
+operator-confirmed issues.
 The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
 private **`experiments/preview3-unqualified`** branch; see the
@@ -30,6 +31,10 @@ was then independently rerun on content **2540-44631**, and the operator confirm
 both new issues. See [digest-specific validation evidence](docs/validation.md).
 Every future digest still requires its own end-to-end qualification.
 
+Qualified preview5:
+`dopubliccr.azurecr.io/cortex-detection-image@sha256:7ca3e68249716b7c5bf364fae2f89be2d29f284fa1abb3a9ceb8c3f5ea9ce6b0`.
+Both the version and image-source tags are locked.
+
 **Successful execution is not successful detection.** The image cannot inspect
 your tenant. Its per-run `detection_status` remains `unverified` until an operator
 correlates an actual issue. Neither local security events nor HTTP 200 alone
@@ -45,7 +50,7 @@ exploit-module coverage is claimed.
 ## Configure and inspect
 
 Follow [Profile settings and issue verification](docs/profiles.md) first. No
-profile change was needed for the two qualified controls in the existing lab.
+profile change was needed for the three qualified controls in the existing lab.
 The profile is not globally report-only: independent file-remediation settings
 remain enabled.
 

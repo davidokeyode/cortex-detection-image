@@ -66,9 +66,9 @@ as sufficient evidence. Do not clear the user's normal Docker credentials.
 
 Anonymous access applies to **every repository in the registry**. Never mix private
 images or Cortex agent packages into it. Keep GitHub private.
-The separately named `cortex-detection-experiments` images are unqualified lab
-artifacts, not releases. Their builds do not imply the release scanner or
-issue-confirmation gates passed.
+The separately named `cortex-detection-experiments` images were temporary
+unqualified lab artifacts, not releases, and were deleted after testing.
+Their builds did not imply the release scanner or issue-confirmation gates passed.
 
 ## Detection qualification is a separate gate
 

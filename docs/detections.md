@@ -1,6 +1,7 @@
 # Detection evidence matrix
 
 The release catalog contains **only issue-confirmed control implementations**.
+The exact preview5 digest has new operator-confirmed issues for all three actions.
 The original two actions produced matching Cortex issues in three lab runs each.
 The first two runs per action were screenshot-confirmed. The operator confirmed
 the third pair after including 13 December in the console's date filter.
@@ -11,7 +12,7 @@ end-to-end verification; neither execution nor report delivery proves an issue.
 | --- | --- | --- |
 | `web-synthetic-credentials` | Behavioral/Anti Webshell Protection. A real lighttpd CGI child runs `cat` against the image's exact locked synthetic `/etc/shadow`; no real credentials, request input evaluation or external connection. | Anti Webshell Protection - 1756707508, High. Rule `bioc.linux.webshell_file_access`, name `webshell_sensitive_file_access`, module 345, `blocked=false`. This is not Local File Threat Examination or malicious-file classification. |
 | `agent-report-sanity` | Malicious Child Process Protection. Bash launches an exact copy of the original benign ELF under the installed C01 diagnostic basename. | Suspicious Process Creation, Medium. Rule `c01_report`, name `SHELL_RULES-C01 Report Sanity`, module 319, `blocked=false`. Diagnostic pipeline check, not malware, reverse-shell or escape coverage. Not a documented stable vendor test API. |
-| `vendor-elf-onwrite` | On-write ELF examination of Palo Alto's official WildFire ELF test file, without execution. | Prototype: operator-confirmed Local Analysis Malware. Container-correlated modules 311 and 337; the latter carried YARA rule `elf.elf_generic_trojan_9`. Two local events do not establish two issues. New release digest must be independently qualified. |
+| `vendor-elf-onwrite` | On-write ELF examination of Palo Alto's official WildFire ELF test file, without execution. | Prototype and exact preview5 digest: operator-confirmed Local Analysis Malware. Container-correlated modules 311 and 337; the latter carried YARA rule `elf.elf_generic_trojan_9`. Two local events do not establish two issues. Future release digests must be independently qualified. |
 
 The [catalog](../app/catalog.json) contains historical validation, expected issue
 titles and policy prerequisites. Its `detection_status: unverified` describes
