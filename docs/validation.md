@@ -12,10 +12,37 @@ are preserved on a separate private experimental branch, not in the new image.
 See the [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md)
 and the [tested profile configuration](profiles.md).
 
-The observations below initially qualify the implementations on earlier images;
-a new preview4 digest must be tested and its actual issues confirmed before
-being called end-to-end qualified. Build success and report delivery are not
-substitutes for that gate.
+Preview4 was subsequently qualified from the exact published digest:
+
+```text
+dopubliccr.azurecr.io/cortex-detection-image@sha256:b21341a5ea19fc364293b62b81bc8f33dec18692633ec9b6d72a79689770bfc1
+```
+
+Image source commit: `fe1b1ad62880a9252c05f43eea82483072764cc0`.
+The agent remained 9.3.0.220 but content had updated to **2540-44631**.
+Both contained actions completed with fresh runtime-container-correlated events:
+
+| UTC, 13 December 2026 | Scenario | Rule | Result |
+| --- | --- | --- | --- |
+| 06:30:42 | `web-synthetic-credentials` | `bioc.linux.webshell_file_access` | Anti Webshell Protection issue confirmed by the operator |
+| 06:31:17 | `agent-report-sanity` | `c01_report` | Suspicious Process Creation issue confirmed by the operator |
+
+Both events had `blocked=false` and cloud acknowledgements with HTTP 200.
+After an explicit check of these new timestamps, the operator confirmed both
+new issues and supplied two issue IDs. The IDs are retained outside the image;
+their individual mapping to scenarios was not supplied and is not inferred.
+This is operator confirmation, not an independent API lookup or new screenshot.
+
+ACR build `dbe` passed 17 Linux unit tests, two restricted functional actions,
+retired-ID rejection, experimental-file exclusion, High/Critical vulnerability
+and secret-scan gates. A fresh GitHub-hosted runner passed anonymous uncached
+pull and the same functional checks. Version and commit tags were locked.
+The dedicated test namespace was removed; the node and agent remained healthy,
+and no protection setting was changed. The private repository's later
+documentation records this qualification without rebuilding the locked digest.
+
+Build success and report delivery are not substitutes for issue confirmation.
+Any further release or content/profile change requires fresh qualification.
 
 ## Historical AKS qualification observations
 

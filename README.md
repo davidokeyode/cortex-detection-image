@@ -22,8 +22,10 @@ Each action produced issues on three qualification/preview3 runs, using Standard
 Linux agent **9.3.0.220**, content **2540-44615**, healthy user-mode Sensor2 and
 the [documented lab profile](docs/profiles.md). The first two runs per action were
 screenshot-confirmed; the operator confirmed the third after widening the
-console date filter to include 13 December. A new digest still requires its own
-end-to-end qualification. See [validation evidence](docs/validation.md).
+console date filter to include 13 December. Preview4's exact published digest
+was then independently rerun on content **2540-44631**, and the operator confirmed
+both new issues. See [digest-specific validation evidence](docs/validation.md).
+Every future digest still requires its own end-to-end qualification.
 
 **Successful execution is not successful detection.** The image cannot inspect
 your tenant. Its per-run `detection_status` remains `unverified` until an operator

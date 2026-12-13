@@ -43,3 +43,19 @@ Related nsenter analytics are not the Container Escaping Protection module:
 their [documentation](https://cortex-docs.paloaltonetworks.com/analytics-alerts/alerts-by-name/kubernetes-nsenter-container-escape.md)
 lists activation, training and deduplication periods and required XDR Agent data.
 Enabling telemetry alone does not prove an immediate issue will be created.
+
+## Additional supported qualification targets
+
+- **Cryptominers Protection:** documented for Linux and currently Report in the
+  lab. No positive test implementation has been qualified. Neither a generic CPU
+  stress test nor a renamed harmless process validates cryptominer detection.
+- **Exploit code execution prevention:** a supported protection category with
+  specific Linux modules and protected-process requirements, not a generic
+  "any code execution" detector. No positive exploit test implementation has been
+  qualified. The lab's Known Vulnerable Processes and OS Exploit settings are
+  Report; Additional Processes is disabled with no entries. A custom test
+  executable may need explicitly approved enrollment and process restart.
+
+Credential gathering and container escaping remain the distinct archived targets
+above. The successful Anti Webshell issue is not reassigned to the credential
+module. See the [current configuration and platform distinctions](../docs/profiles.md#additional-supported-protections-not-yet-qualified-tests).
