@@ -10,7 +10,11 @@ in an isolated AKS qualification lab. Console screenshots confirm **two High
 Anti Webshell Protection issues and two Medium Suspicious Process Creation issues**
 with matching node and timestamps after two runs of each control. The original
 seven scenarios did not produce observed security events
-under that lab's L1 policy. The image contains no Cortex agent, tenant credentials,
+under that lab's L1 policy. A subsequent full retest reproduced both positive
+controls with cloud acknowledgements; those new reports are not independently
+console-confirmed. Enabled-state ELF-write CPU observations and their limitations
+are recorded in the [validation report](docs/validation.md#enabled-only-elf-write-cpu-observation).
+The image contains no Cortex agent, tenant credentials,
 custom detection rules, live malware, or externally accessible command listener.
 
 ## Scenarios

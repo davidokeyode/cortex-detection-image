@@ -84,6 +84,98 @@ modules. Check the installed sanity rule before relying on that diagnostic.
 Content changes, policy exclusions, cloud filtering and deduplication can affect
 new runs. The runner cannot query Cortex and never marks its own output detected.
 
+## Final retest: 13 December 2026 UTC
+
+All nine catalog scenarios were repeated from the unchanged, locked preview3
+digest above. The exact EICAR write/hold/remove control was repeated separately.
+Each disposable Job passed identity, digest, containment and enforced network
+checks before its execution gate opened.
+
+Unlike the earlier historical assumptions, the current endpoint's applied
+profile was read before and after this retest:
+
+- `examineELFs.mode = report` and `settings.onWriteProtection = true`.
+- `ltee.mode = enabled`, with `terminateMaliciousProcesses = true` and
+  `quarantine = true`.
+- Agent 9.3.0.220 and content 2540-44615 remained unchanged; health was OK.
+- No protection setting was changed for the retest or CPU observation.
+
+| Repeated control | New evidence |
+| --- | --- |
+| `web-synthetic-credentials` | New container-correlated `webshell_sensitive_file_access` event at 00:51:40 UTC, `blocked=false`; successful cloud-report acknowledgement and HTTP 200. |
+| `agent-report-sanity` | New container-correlated `c01_report` event at 00:52:15 UTC, `blocked=false`; successful cloud-report acknowledgement and HTTP 200. |
+| Original seven scenarios, including benign ELF execution/write and inert PHP | All completed; no additional local security events observed through the post-benchmark check. Completion alone does not demonstrate file inspection. |
+| EICAR written and held for 60 seconds without execution | Completed; no new local security event observed. It remains unqualified as a positive malware test for this configuration. |
+
+The two new reports are not independently console-confirmed; the screenshots
+above apply only to the earlier four issues. Malware-file classification,
+inert-PHP examination, container-escape detection and prevention remain
+unvalidated. The post-test quarantine list was empty. The owned retest namespace
+was removed; the node and agent remained healthy and the cluster was left running.
+
+### Enabled-only ELF-write CPU observation
+
+The operator chose to leave protection enabled, rather than perform an
+enabled/disabled comparison. A separate bounded workload used the same image
+digest and containment. Three cycles each contained 45 seconds idle, 60 seconds
+writing at 10 files/second, and 45 seconds recovery. Each cycle wrote 600 small
+`.elf` files: the image's benign 18,496-byte ELF plus unique inert trailing
+markers. Files were never executed and were retained through recovery before
+removal. Temporary storage remained below 12 MiB within the 16 MiB noexec tmpfs.
+
+The 8-vCPU node supplied cumulative Kubelet CPU counters for the realtime-agent
+pod, whole node, and workload pod. There were 58 poll observations. Counter
+timestamps were deduplicated; only intervals wholly within one phase were used,
+and averages were weighted by elapsed time:
+
+```text
+millicores = 1000 * delta(usageCoreNanoSeconds) / 1e9 / delta(counter timestamp in seconds)
+```
+
+| Phase | Agent average | Whole-node average | Agent measured intervals / duration |
+| --- | ---: | ---: | --- |
+| Idle | 45.91m | 324.48m | 8 / 111 seconds |
+| ELF writes | 65.06m | 374.87m | 8 / 121 seconds |
+| Recovery | 56.03m | 339.79m | 5 / 81 seconds |
+
+`1000m` is one CPU core. The pooled agent write-minus-idle difference was
+**19.15m**, or **0.24 percentage points of this node's 8-vCPU capacity**.
+The largest included agent interval average during writes was 170.49m; it is
+not an instantaneous peak. Agent working set peaked at 546.04 MiB.
+
+The repetitions were variable, not a consistent causal effect:
+
+| Cycle | Agent idle average | Agent write average | Agent recovery average |
+| --- | ---: | ---: | ---: |
+| 1 | 45.22m | 42.30m | 30.90m |
+| 2 | 34.39m | 103.06m | 87.01m |
+| 3 | 55.53m | 46.32m | 45.77m |
+
+Agent logs explicitly recorded `trigger onwrite`, completed local-model scans,
+and an Unknown result for **60 distinct benchmark paths**. This is actual
+on-write examination evidence, not merely proof that writes occurred, and not a
+malicious-file verdict. The retained logs do not establish scans of all 1,800
+written files. A cache, sampling or throttling explanation was not established.
+
+**These figures are enabled-state workload observations, not the overhead of
+turning on ELF examination.** Other protections and normal node activity
+remained active. Unique file hashes do not establish a cold scanner/feature
+cache. Cached, coarse Kubelet counters and excluded phase-boundary intervals can
+miss short bursts. Small synthetic tmpfs files are not representative of large
+ELFs, image builds, production storage or sustained full scanning.
+
+To isolate this setting's impact, a separately approved lab-only comparison
+must use matched workloads, verify the effective setting between enabled and
+disabled runs, alternate/repeat conditions, and restore protection afterward.
+Do not use this observation to recommend disabling protection or to promise a
+fixed overhead percentage.
+
+Sanitized retest and CPU reports are retained separately from the public image.
+No runtime code was changed or image rebuilt for this retest; preview3's bundled
+documentation predates these source-documentation updates. The tested digest,
+current private source, and external validation reports together form the
+validation package.
+
 ## Phase 1 evidence
 
 Retain outside the source/image: test output, source commit, image digest,
