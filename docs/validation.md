@@ -2,8 +2,10 @@
 
 **Both public manifests produced operator-confirmed Cortex issues with their
 exact pinned digests:** the offline manifest (preview5) and the malware-file
-manifest (preview6). Unit tests, cloud builds, image scans, and anonymous pulls
-establish different properties, not agent efficacy.
+manifest (preview6). All three actions were also retested with the exact
+preview6 digest on the original lab, with operator-confirmed issues.
+Unit tests, cloud builds, image scans, and anonymous pulls establish different
+properties, not agent efficacy.
 
 ## Preview6: portable malware-file manifest
 
@@ -21,6 +23,25 @@ passed 21 Linux unit tests, the offline functional checks, the vendor checks
 visibly), experimental-file exclusion, and the High/Critical vulnerability and
 secret-scan gates. An anonymous registry request returned this digest, and the
 version and image-source tags are locked.
+
+### Publication records
+
+- ACR run `dbk` completed with status `Succeeded` at
+  **2026-12-13T13:43:12.313738+00:00**. Its output records identify the digest
+  above for both `0.1.0-preview.6` and
+  `sha-3cff927e05df1ebdc6d7b7817aaa55a581ba5ca6`.
+- [Source CI run 49118612015](https://github.com/davidokeyode/cortex-detection-image/actions/runs/49118612015)
+  passed for commit `d14c723409a01272c9db05c70e42aae0c0886b18`.
+- [Anonymous publication run 49118635507](https://github.com/davidokeyode/cortex-detection-image/actions/runs/49118635507)
+  passed for the same source checkout. A fresh GitHub runner with an empty
+  Docker credential directory pulled the exact preview6 digest, inspected
+  the image-source revision and version labels, and passed the image's
+  functional checks. This workflow verified the published image; it did not
+  build a replacement image.
+- A registry metadata check confirmed the version tag still resolves to that
+  digest, with `writeEnabled=false` and `deleteEnabled=false`.
+
+### Malware-file detection
 
 On **13 December 2026 at 13:51 UTC**, the unmodified
 [`deploy/cortex-malware-test.yaml`](../deploy/cortex-malware-test.yaml) was
@@ -40,6 +61,33 @@ ingress and only TCP 443 and DNS (TCP/UDP 53) egress.
   agent health remained `Health ok`.
 - The operator confirmed a new **Local Analysis Malware** issue whose file
   SHA-256 matched the log. The issue ID is retained in private evidence.
+
+### All-three-action qualification
+
+The two offline controls were subsequently rerun on the original lab with
+preview6. The offline manifest's resources were used with only the image
+digest and namespace changed for this qualification. The public offline
+manifest remains pinned to preview5; its deployment behavior is unchanged.
+
+| UTC, 13 December 2026 | Scenario | Correlated agent evidence | Console result |
+| --- | --- | --- | --- |
+| 13:51:38 | `vendor-elf-onwrite` | Modules 337 and 311; both matched the downloaded file's SHA-256 and runtime container | Local Analysis Malware confirmed by operator |
+| 14:09:16 | `web-synthetic-credentials` | Module 345, `bioc.linux.webshell_file_access`; matched runtime container | Anti Webshell Protection confirmed by operator |
+| 14:10:13 | `agent-report-sanity` | Module 319, `c01_report`; matched runtime container | Suspicious Process Creation confirmed by operator |
+
+Each Job completed with exit code 0 and its pod's `imageID` matched the
+preview6 digest. Events were absent from the corresponding pre-run snapshots,
+attributed to the new containers, and had `blocked=false`. The operator
+confirmed the two new offline observations by their node and observation times
+and supplied a distinct issue ID for each. Private evidence retains the
+container IDs, run IDs, full timestamps, sample hash, and issue mappings; no
+tenant identifiers are published here. Console confirmation was supplied by
+the operator, not independently queried through the Cortex API.
+
+Agent 9.3.0.220/content 2540-44631 and the selected profiles remained unchanged
+during the offline retest. Its owned namespace was deleted and agent health
+remained `Health ok`. These preview6 tests used only the original lab, leaving
+the separate verification cluster for the operator's manual malware test.
 
 ## Offline manifest on a second cluster
 

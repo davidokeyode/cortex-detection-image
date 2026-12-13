@@ -12,8 +12,11 @@ The prototype and the exact published preview5 digest both created
 operator-confirmed issues. Preview6 changes only the vendor test's containment
 so it runs on standard Kubernetes (non-root writer instead of a `noexec`
 scratch mount). Its exact digest, applied through the public malware-file
-manifest, also produced an operator-confirmed **Local Analysis Malware** issue;
-see [validation](docs/validation.md).
+manifest, also produced an operator-confirmed **Local Analysis Malware** issue.
+Both offline controls were then retested with that exact preview6 digest on the
+original lab and produced operator-confirmed **Anti Webshell Protection** and
+**Suspicious Process Creation** issues. See
+[validation and publication records](docs/validation.md).
 The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
 archived **`experiments/preview3-unqualified`** branch; see the

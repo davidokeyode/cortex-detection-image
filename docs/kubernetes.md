@@ -201,6 +201,11 @@ All on 13 December 2026 (details in [validation](validation.md)):
   agent recorded modules 337 and 311 for that container with the logged
   SHA-256, and the operator confirmed a new **Local Analysis Malware** issue
   with the matching SHA-256.
+- **Preview6 offline regression, original lab:** both offline controls were
+  also rerun with the preview6 digest in a separate qualification namespace.
+  Each Job completed with exit code 0 and a new container-correlated agent
+  event. The operator confirmed both matching new issue observations. This
+  qualification did not change the public offline manifest's preview5 pin.
 
 After each lab run, the namespace was deleted and agent health remained
 `Health ok`. Previous qualification does not prove that a customer tenant will
