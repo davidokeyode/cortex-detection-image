@@ -9,9 +9,9 @@ protection change was used. New image digests and runs require qualification.
 
 ## Consent and containment
 
-For the validated single-node AKS/Cilium lab, the [Kubernetes setup helper](kubernetes.md)
-automates these containment steps and runs all three controls once. Directly
-applying its manifest intentionally leaves the Jobs suspended.
+The portable [Kubernetes manifest](kubernetes.md) deliberately excludes this
+online action. It runs only when the operator explicitly opts in through the
+image runner and supplies a separately scoped vendor egress exception.
 
 1. Use only a disposable, protected Linux/amd64 lab container. Keep root
    read-only, capabilities dropped, no-new-privileges, no host access or service
@@ -41,6 +41,8 @@ applying its manifest intentionally leaves the Jobs suspended.
    Kubernetes network policies.
 
 Only a fixed HTTPS GET is made; no local/tenant data is uploaded by this action.
+Do not add the vendor sample to the public image unless Palo Alto Networks
+explicitly grants redistribution rights.
 Proxies and redirects are disabled. The response must be a bounded amd64 ELF
 (maximum 1 MiB). It is stored with permissions 0600 in private noexec scratch.
 The image contains the downloader, not a redistributed vendor test binary.

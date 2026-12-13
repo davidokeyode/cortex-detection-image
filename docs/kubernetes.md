@@ -1,126 +1,144 @@
-# Run all three tests once on AKS
+# One Kubernetes manifest for AKS, EKS, GKE and on-premises
 
-The supported quickstart is **download the repository, then run the setup helper**.
-It applies the [Kubernetes manifest](../deploy/cortex-tests.json), runs each
-preview5 action once in its own pod, prints the results, and stops.
-It does not install Cortex, change protection profiles, or create an AKS cluster.
+The same standard Kubernetes manifest runs the two qualified **offline**
+controls on any Linux/amd64 Kubernetes cluster with a functioning agent,
+Kubernetes Jobs, and a CNI that enforces standard NetworkPolicy.
+The deployment uses only `gh` to download this private repository and
+`kubectl` to apply the YAML. No Python setup helper, cloud-provider CLI,
+node login, Cilium API, or cloud-specific resource is used.
 
-## Before starting
+The Cortex agent must already be installed on the Linux node and healthy.
+Use the [tested Cortex profile settings](profiles.md), including
+**On-write File Examination > ELF files = Enabled** for the relevant
+malware-file test described below.
 
-- Use only a dedicated, disposable **single-node Ubuntu/amd64 AKS lab with
-  containerd and Cilium**. Other clusters are deliberately rejected.
-- Install Python 3.10+, Git, GitHub CLI (`gh`), Azure CLI (`az`), `kubectl`,
-  and `kubelogin`, available on your PATH.
-- Sign in with `gh auth login` and `az login`. Select the subscription containing
-  your lab. GitHub authentication is needed because this repository is private;
-  the container image itself supports anonymous pulls.
-- Your identity needs AKS credentials, Kubernetes administration including
-  pod exec in the Cortex and Cilium namespaces, and Azure VMSS Run Command on
-  the lab node. A workload-only Kubernetes account is insufficient.
-- Cortex must already protect the node, with the [tested profile settings](profiles.md),
-  particularly **On-write File Examination > ELF files = Enabled**.
-  The helper checks `cytool health`, not every protection setting.
-- Keep the setup terminal open until it finishes. The opt-in flags acknowledge
-  lab testing, downloading the official vendor test ELF **inside the isolated pod**,
-  and administrative hardening of the exact test containers.
+## Run the two offline controls
 
-## Two commands: the existing lab
+Configure Kubernetes credentials for your cluster as usual. This step differs
+by provider; the test deployment command does not:
 
-Run these in PowerShell from a folder that does not already contain
-`cortex-detection-image`. No Docker installation or local image build is needed.
+- AKS: sign in with `az` and select the context.
+- EKS: authenticate with `aws` and select the context.
+- GKE: authenticate with `gcloud` and select the context.
+- On-premises: point `kubectl` at the supplied kubeconfig.
 
-**1. Download the private repository, including the manifest and helper:**
+Check that `kubectl` is pointed at the intended **disposable, Cortex-protected**
+lab. Then use the same commands everywhere.
 
-```powershell
+**1. Download the private repository** (requires GitHub CLI authenticated with
+access to `davidokeyode/cortex-detection-image`):
+
+```sh
 gh repo clone davidokeyode/cortex-detection-image
 ```
 
-**2. Deploy and run all three tests once:**
+**2. Apply the manifest:**
 
-```powershell
-python .\cortex-detection-image\deploy\run.py --resource-group rg-cortex-aks-lab-uks --cluster aks-cortex-lab-uks --acknowledge-lab --allow-vendor-download --allow-node-hardening
+```sh
+kubectl apply -f cortex-detection-image/deploy/cortex-tests.yaml
 ```
 
-For another supported lab, change the resource group and cluster. If its Cortex
-installation is not in `panw`, also supply `--agent-namespace NAME`.
-The helper uses a temporary kubeconfig and does not change your active
-kubectl context or Azure subscription.
+The pinned, public ACR image can be pulled from any of these Kubernetes
+environments. It is pulled by Kubernetes; Docker or a local build is not needed.
+The manifest creates a dedicated namespace, default-deny network policy, and
+two one-shot Jobs. No external test-file download is performed. The two
+actions are:
 
-Expect `EXECUTED` for each of:
+| Job | Expected Cortex issue | What it tests |
+| --- | --- | --- |
+| `web-synthetic-credentials` | Anti Webshell | A loopback-only web-server child reads only locked synthetic account data in the image. |
+| `agent-report-sanity` | Suspicious Process Creation | A benign ELF invokes the installed built-in C01 reporting diagnostic. This is not a malware verdict. |
 
-- `vendor-elf-onwrite` -> **Local Analysis Malware**
-- `web-synthetic-credentials` -> **Anti Webshell**
-- `agent-report-sanity` -> **Suspicious Process Creation**
+These are execution controls, not guaranteed alert delivery. Check the Job
+status and correlate the actual issue independently in Cortex.
 
-The last execution summary is:
+## View results and clean up
 
-```text
-ALL_THREE_EXECUTED_ONCE; verify actual issues in Cortex. Execution is not detection.
+```sh
+kubectl -n cortex-detection-tests get jobs,pods
+kubectl -n cortex-detection-tests logs job/web-synthetic-credentials
+kubectl -n cortex-detection-tests logs job/agent-report-sanity
 ```
 
-Every invocation uses a new namespace and new pods; there is no automatic loop
-and no application retry. If a step fails, the helper exits nonzero and removes
-only that run's owned namespace. Review the error before trying again; an earlier
-scenario may already have run.
+The two `Job ... Complete` statuses mean the actions executed, **not** that
+Cortex created an issue.
 
-## See the results and clean up
+In Cortex **All Issues**, select:
 
-1. Read the JSON output for each run ID, UTC timestamps and vendor file hash.
-2. In Cortex **All Issues**, include the run's observation time and select
-   **Issue Domain = Security**, **Detection Method = XDR Agent**.
-   Match the endpoint, container, time and file hash where applicable.
-   A new run can update an existing issue; neither pod completion nor an old
-   issue alone proves that this run was detected.
-3. The helper prints exact `kubectl logs` and `kubectl delete namespace` commands
-   containing the generated namespace. Run them against the same lab context.
-   Completed Jobs and their logs expire after one hour; save needed output first.
-   The empty namespace and deny-all policy remain until you delete the namespace.
-4. Send back the matching issue titles and IDs if you want issue-level
-   confirmation recorded. The helper deliberately reports detection as
-   **unverified**; it has no Cortex API credentials.
+- **Observation Time:** include the test run
+- **Issue Domain:** Security
+- **Detection Method:** XDR Agent
+- **Asset Names:** the protected Kubernetes node
 
-## Why a helper rather than only `kubectl apply`?
+Find **Anti Webshell** and **Suspicious Process Creation**; verify their asset
+and observation times against the Job logs. A prior issue is not proof of a
+new detection.
 
-The manifest is ordinary Kubernetes JSON, accepted by `kubectl apply -f`.
-Its Jobs are intentionally **suspended**. Applying it directly does not run tests.
+Delete the exact resources created by the manifest:
 
-Kubernetes `emptyDir` alone does not enforce all the scratch mount flags or
-the per-container PID limit required by this release. The helper therefore:
+```sh
+kubectl delete -f cortex-detection-image/deploy/cortex-tests.yaml
+```
 
-1. Creates a unique namespace, deny-all policy and three suspended, digest-pinned Jobs.
-2. Starts the containers behind a closed gate, with no service-account token,
-   host mounts/namespaces, capabilities or privileged workloads.
-3. Uses **Azure VMSS Run Command as administrator** to set only those exact
-   containers' PID limits to 64 and remount their 16 MiB tmpfs scratch
-   `noexec,nosuid,nodev`. It checks node, pod UID, container ID and cgroup identity.
-   This is administrative setup, not a container-escape test. No persistent
-   kubelet, cluster networking or Cortex setting is changed.
-4. Verifies the pinned image, read-only root, seccomp, no-new-privileges,
-   0.5 CPU / 128 MiB / 64 PID limits and Cilium's realized deny-all policy.
-5. Resolves the vendor's current public IPv4 address and temporarily allows
-   **only the vendor pod** TCP 443 to that `/32`, with hostname pinning and normal
-   TLS verification. The sample is written, never executed.
-6. Runs each scenario once, removes the vendor network exception when its
-   bounded Job completes, and leaves completed pods for inspection.
+The manifest uses a fixed namespace. Delete it before applying the same
+manifest again. Completed Job logs expire after one hour. Retain the namespace
+only while you need to inspect pod logs.
 
-Do not unsuspend the manifest's Jobs or open their gates manually.
-Do not grant a privileged test pod or general internet access to simplify setup.
-If the helper is interrupted normally, it cleans up. If the workstation is
-terminated abruptly, use the printed namespace cleanup command: active Jobs
-have a 900-second deadline, but a NetworkPolicy has no automatic TTL.
+## Why malware-file testing is not part of this offline manifest
 
-This adds deployment convenience only. It uses the already qualified preview5
-image without rebuilding or modifying its immutable tags. Different Cortex
-content/policies still require issue-level verification.
+The third qualified action, `vendor-elf-onwrite`, writes Palo Alto's official
+WildFire ELF test file and never executes it. That vendor endpoint supplies a
+fresh sample, so the existing action requires downloading it. The official
+instructions describe downloading the file for WildFire verification, but I
+could not find an explicit licence allowing redistribution of the sample.
+Therefore **it is not embedded in or redistributed by the public image**, and
+is not included in this no-download manifest. EICAR did not trigger a
+confirmed Linux Cortex issue in the previous lab; it is not substituted or
+advertised as a working malware test.
 
-## Workflow validation
+If Palo Alto explicitly grants redistribution rights, an offline bundled
+fixture can be evaluated as a separate image release. Until then, the
+vendor-ELF action remains an optional, explicitly consented test requiring
+external vendor access and the isolation procedure in [vendor-elf.md](vendor-elf.md).
+The other two controls need no outbound access from their test pods.
 
-On 13 December 2026, the helper completed all three Jobs once on the existing
-lab, with zero container restarts, between **09:45:52 and 09:47:08 UTC**.
-The temporary vendor exception was removed, leaving only deny-all, and agent
-health remained `Health ok`. Each exact runtime container had correlated agent
-events: vendor modules 311/337, web module 345, and reporting module 319.
-These new runs have **not** received separate console issue confirmation.
-The nine offline helper tests passed. An earlier run also verified failure
-cleanup; its final policy check was corrected to handle the API omitting empty
-ingress/egress arrays, with a regression test added.
+## Portability and security boundaries
+
+- The manifest contains only Kubernetes `Namespace`, `NetworkPolicy`, and
+  `Job` resources. It has no provider-specific API objects.
+- The default-deny policy requires a CNI that enforces Kubernetes
+  `networking.k8s.io/v1` NetworkPolicy. If your cluster's CNI does not enforce
+  NetworkPolicy, do not run the manifest until network isolation is in place.
+- The image is `linux/amd64`. Linux/arm64 is not currently qualified.
+- Both Jobs use a read-only root filesystem, a 16 MiB memory-backed `/tmp`,
+  CPU/memory limits, dropped Linux capabilities, `RuntimeDefault` seccomp,
+  no privilege escalation, no host mounts, no service-account token, and no
+  network ingress or egress.
+- The web-behavior test requires UID 0 **inside its container**, but drops all
+  capabilities and is not privileged. The other test runs as UID 10001.
+- Kubernetes has no standard per-pod PID-limit field. A per-node PID cap would
+  require runtime-specific node configuration and is not asserted by this
+  portable manifest. The actions are fixed and bounded, with Job deadlines and
+  CPU/memory limits; do not broaden them or grant extra privileges.
+- Install and maintain the Cortex agent separately. It needs its normal
+  management connectivity; the default-deny policy selects only test pods and
+  does not alter the host-networked agent.
+- An admission controller may enforce stricter organizational policies. Do not
+  weaken cluster policy to force deployment; request the approved exception
+  from your cluster administrator instead.
+
+The exact preview5 digest is pinned so all providers run the same image. Future
+image digests, agent content versions, and customer policies still require
+independent issue-level verification.
+
+## Manifest validation
+
+The manifest passed Kubernetes API server dry-run validation on the new
+verification cluster; no Jobs were created there. On 13 December 2026, the
+same manifest was then applied once to the existing disposable AKS/Cilium lab.
+Both Jobs completed with exit code 0; their exact containers correlated with
+module 345 / `bioc.linux.webshell_file_access` and module 319 / `c01_report`
+events. The namespace and deny-all policy were deleted afterward, and agent
+health remained `Health ok`. These new runs were **not separately confirmed
+in the Cortex console**; previous issue qualification for the image does not
+prove that a customer tenant will create an issue on every run.

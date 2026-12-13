@@ -6,11 +6,17 @@
   host namespaces, Docker socket, or privileged mode.
 - Use `--network none`, dropped capabilities, no-new-privileges, read-only root,
   bounded `/tmp`, and CPU/memory/PID limits as shown in the README.
+- The portable Kubernetes manifest applies default-deny ingress/egress to its
+  two offline Jobs. A CNI enforcing standard Kubernetes NetworkPolicy is
+  required; the manifest does not use cloud-specific node access or APIs.
 - The only external-network exception is `vendor-elf-onwrite`, with separate
   consent and narrowly scoped HTTPS access to the fixed Palo Alto test endpoint.
   TLS certificate validation stays enabled; environment proxies and all
   redirects are rejected. No tenant data, credentials or files are uploaded.
   See [the exact constraints](vendor-elf.md); never replace deny-all with unrestricted egress.
+- The no-download Kubernetes manifest intentionally excludes `vendor-elf-onwrite`.
+  The vendor supplies a fresh test file from its service; explicit permission
+  to redistribute that fixture in the public image has not been established.
 - The vendor response is capped at 1 MiB, must be an amd64 ELF, is written with
   mode 0600 to private noexec/nosuid/nodev scratch, and is never executed.
   It is removed after observation. Interrupted writes are visible failures,

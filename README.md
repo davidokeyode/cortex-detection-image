@@ -68,24 +68,22 @@ Normal startup only displays help. `list`, `describe`, and dry-run never execute
 detection actions. Retired experimental IDs are rejected rather than silently
 aliased to a different detection.
 
-## Kubernetes quickstart: download, then run once
+## Kubernetes quickstart: same manifest on any provider
 
-For the dedicated AKS lab, the [two-command quickstart](docs/kubernetes.md)
-downloads this private repository and runs all three verified actions once:
+The [Kubernetes quickstart](docs/kubernetes.md) runs the two qualified
+offline controls on AKS, EKS, GKE, or on-premises Kubernetes using only `gh`
+to download and `kubectl` to deploy:
 
-```powershell
+```sh
 gh repo clone davidokeyode/cortex-detection-image
-python .\cortex-detection-image\deploy\run.py --resource-group rg-cortex-aks-lab-uks --cluster aks-cortex-lab-uks --acknowledge-lab --allow-vendor-download --allow-node-hardening
+kubectl apply -f cortex-detection-image/deploy/cortex-tests.yaml
 ```
 
-Requires authenticated GitHub/Azure CLIs, Python, kubectl/kubelogin, and
-administrative access to a disposable single-node Ubuntu AKS/Cilium lab.
-The helper applies the [manifest](deploy/cortex-tests.json), hardens only the
-exact test containers through Azure VMSS Run Command, verifies isolation, runs
-each action once, and removes the temporary vendor network exception.
-It does not change Cortex policies or cluster-wide settings.
-Applying the manifest alone leaves Jobs suspended; do not bypass the helper.
-See the quickstart for prerequisites, results, cleanup and interruption behavior.
+The manifest creates isolated, one-shot Jobs. The test pods have no ingress or
+egress and require a CNI that enforces standard Kubernetes NetworkPolicy.
+The vendor ELF malware test is not bundled because redistribution permission
+has not been established; it remains a separately consented online test.
+See the quickstart for Cortex verification, cleanup, and portability boundaries.
 
 ## Run only in a disposable isolated lab
 
