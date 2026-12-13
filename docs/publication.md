@@ -37,7 +37,8 @@ tags. The version argument is also recorded in the OCI image label. Use a new
 version and source commit for each release; never replace a published preview.
 
 The multi-step ACR task builds locally on its ephemeral worker, runs unit tests,
-checks all seven scenarios in restricted child containers, and scans the exact
+checks both released scenarios in restricted child containers, rejects retired
+IDs, checks that experimental fixtures are absent, and scans the exact
 local image with pinned Trivy. High/critical vulnerabilities and secret findings
 are separate failing gates. Only then does the task push preview and commit tags.
 No candidate image is pushed before these gates, so an already-public registry
@@ -53,7 +54,7 @@ After those checks, enable anonymous pulls on the dedicated registry, then use a
 fresh credential-free client to fetch the actual image manifest **and blobs**.
 Compare digests and run a harmless smoke test against the immutable digest.
 The manual `Verify anonymous publication` workflow takes that digest, checks the
-CLI and acknowledgement refusal, and functionally exercises all seven actions in
+CLI and acknowledgement refusal, and functionally exercises both released actions in
 separate restricted containers. Its successful result verifies execution, not
 Cortex detections. Remove rejected and intermediate images before enabling public
 reads, and lock the final release and commit tags against overwriting. Preserve
@@ -64,6 +65,23 @@ as sufficient evidence. Do not clear the user's normal Docker credentials.
 
 Anonymous access applies to **every repository in the registry**. Never mix private
 images or Cortex agent packages into it. Keep GitHub private.
+
+## Detection qualification is a separate gate
+
+Passing build, scan and anonymous-pull checks makes an image a published
+candidate, not an end-to-end detection-qualified release. Pin the new digest,
+verify the [applied lab profile](profiles.md), and run each included action in
+its own restricted container. Require a new container-correlated event **and an
+actual matching Cortex issue** for each action. Record issue title, observation
+time, node/container and action; screenshots or operator confirmation must be
+distinguished from issue-ID/API verification.
+
+Do not overwrite a candidate or old preview to repair a failed gate. Keep it
+labelled unqualified, fix the source, and use a new version/digest. Experiments
+are not copied into the release image or exposed through a hidden CLI switch.
+Their frozen source stays on the private experimental branch. Prior preview
+images remain immutable historical artifacts, not the recommended issue-only
+release.
 
 The three scoped IaC scan exceptions are intentional: public networking and
 anonymous pulls implement distribution; a prepublication scan/review gate replaces

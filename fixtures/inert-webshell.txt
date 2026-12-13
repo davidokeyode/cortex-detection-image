@@ -1,3 +1,0 @@
-<?php
-exit("cortex-detection-image-inert-php\n");
-system($_GET["cmd"]);

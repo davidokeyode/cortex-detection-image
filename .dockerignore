@@ -7,13 +7,14 @@
 !fixtures/
 !fixtures/shadow.synthetic
 !fixtures/elf_marker.c
-!fixtures/inert-webshell.txt
 !www/
-!www/probe.sh
-!www/inert-php.sh
+!www/synthetic-shadow.sh
 !README.md
 !docs/
 !docs/**
 !scripts/
 !scripts/check-image.sh
 !scripts/publish-task.yaml
+experiments/
+**/__pycache__/
+**/*.pyc

@@ -24,13 +24,13 @@ class RunnerTests(unittest.TestCase):
 
     def test_default_and_inspection_never_execute(self):
         with patch.object(runner, "execute") as execute:
-            for arguments in ((), ("list",), ("describe", "web-child")):
+            for arguments in ((), ("list",), ("describe", "web-synthetic-credentials")):
                 self.assertEqual(self.call(*arguments)[0], 0)
             execute.assert_not_called()
 
     def test_acknowledgement_required(self):
         with patch.object(runner, "run_entry") as run, redirect_stderr(io.StringIO()):
-            for arguments in (["run", "loopback-shell"], ["run-all"]):
+            for arguments in (["run", "agent-report-sanity"], ["run-all"]):
                 with self.assertRaises(SystemExit) as raised:
                     runner.main(arguments)
                 self.assertEqual(raised.exception.code, 2)
@@ -38,10 +38,27 @@ class RunnerTests(unittest.TestCase):
 
     def test_unknown_id_and_destination_argument_are_rejected(self):
         with redirect_stderr(io.StringIO()):
-            for arguments in (["run", "missing"], ["run", "loopback-shell", "--host", "example.com"]):
+            for arguments in (["run", "missing"], ["run", "agent-report-sanity", "--host", "example.com"]):
                 with self.assertRaises(SystemExit) as raised:
                     runner.main(arguments)
                 self.assertEqual(raised.exception.code, 2)
+
+    def test_experiments_are_not_exposed_by_any_release_entrypoint(self):
+        retired = ("loopback-shell", "web-child", "synthetic-credentials",
+                   "elf-execution", "elf-write", "webshell-file", "escape-nsenter")
+        with patch.object(runner, "run_entry") as run, redirect_stderr(io.StringIO()):
+            for scenario in retired:
+                for arguments in (["describe", scenario], ["run", scenario, "--dry-run"]):
+                    with self.assertRaises(SystemExit) as raised:
+                        runner.main(arguments)
+                    self.assertEqual(raised.exception.code, 2)
+                child = subprocess.run([sys.executable, str(runner.APP / "scenarios.py"), scenario],
+                                       capture_output=True, text=True, timeout=5)
+                self.assertEqual(child.returncode, 2)
+                self.assertIn("invoke a catalog scenario", child.stderr)
+            run.assert_not_called()
+        listed = {line.split()[0] for line in self.call("list")[1].splitlines()}
+        self.assertTrue(listed.isdisjoint(retired))
 
     def test_dry_run_has_no_preflight_or_execution(self):
         with patch.object(runner, "preflight") as preflight, patch.object(runner, "execute") as execute:
@@ -56,7 +73,7 @@ class RunnerTests(unittest.TestCase):
 
     def test_non_linux_execution_fails_visibly(self):
         with patch("runner.platform.system", return_value="Windows"), patch.object(runner, "execute") as execute:
-            result, output, _ = self.call("run", "loopback-shell", "--acknowledge-lab")
+            result, output, _ = self.call("run", "agent-report-sanity", "--acknowledge-lab")
             self.assertEqual(result, 3)
             records = [json.loads(line) for line in output.splitlines()]
             self.assertEqual(records[-1]["event"], "preflight_failed")
@@ -84,7 +101,7 @@ class RunnerTests(unittest.TestCase):
         with patch.object(runner, "preflight"), patch.object(runner, "execute", return_value={
             "outcome": "executed", "exit_code": 0, "output": "fixed marker"
         }):
-            result, output, _ = self.call("run", "loopback-shell", "--acknowledge-lab")
+            result, output, _ = self.call("run", "agent-report-sanity", "--acknowledge-lab")
             self.assertEqual(result, 0)
             self.assertEqual(json.loads(output.splitlines()[-1])["detection_status"], "unverified")
 
@@ -123,21 +140,12 @@ class RunnerTests(unittest.TestCase):
 
 
 class ScenarioBoundaryTests(unittest.TestCase):
-    def test_shell_destination_is_loopback_and_input_is_not_evaluated(self):
-        command = scenarios.shell_command(45678)
-        self.assertIn("/dev/tcp/127.0.0.1/45678", command[-1])
-        self.assertNotIn("read ", command[-1])
-        self.assertNotIn("eval", command[-1])
-        for value in (0, 65536, "80; id"):
-            with self.assertRaises(ValueError):
-                scenarios.shell_command(value)
-
     def test_web_listener_and_handler_cannot_evaluate_request_input(self):
         configuration = scenarios.lighttpd_config(45678, Path("/tmp/example"))
         self.assertIn('server.bind = "127.0.0.1"', configuration)
-        handler = (Path(__file__).resolve().parents[1] / "www" / "probe.sh").read_text()
+        handler = (Path(__file__).resolve().parents[1] / "www" / "synthetic-shadow.sh").read_text()
         self.assertNotIn("$", handler)
-        self.assertIn("/usr/bin/id", handler)
+        self.assertIn("exec /bin/cat /etc/shadow", handler)
 
     def test_nonfixture_credentials_are_rejected(self):
         fixture = (Path(__file__).resolve().parents[1] / "fixtures" / "shadow.synthetic").read_bytes()
@@ -198,64 +206,14 @@ class ScenarioBoundaryTests(unittest.TestCase):
             self.assertEqual(entry["detection_status"], "unverified")
             self.assertIn("Standard Linux", entry["agent_type"])
             self.assertTrue(entry["limitation"])
+            self.assertIn(entry["validation"]["cloud_issue"], ("operator-confirmed", "screenshot-confirmed"))
+            self.assertTrue(entry["validation"]["observed_issue_title"])
+            self.assertTrue(entry["validation"]["observed_rule_id"])
 
-    def test_namespace_probe_refuses_noncontainer_init_and_different_namespaces(self):
-        with patch.object(Path, "read_bytes", return_value=b"/sbin/init\0"):
-            with self.assertRaisesRegex(RuntimeError, "PID 1"):
-                scenarios.container_init_namespaces()
-        command = b"python3\0-I\0" + str(runner.APP / "runner.py").encode() + b"\0"
-        with patch.object(Path, "read_bytes", return_value=command):
-            with patch.object(Path, "stat", side_effect=[
-                os.stat_result((0, 1, 0, 0, 0, 0, 0, 0, 0, 0)),
-                os.stat_result((0, 2, 0, 0, 0, 0, 0, 0, 0, 0)),
-            ]):
-                with self.assertRaisesRegex(RuntimeError, "different namespace"):
-                    scenarios.container_init_namespaces()
-
-    def test_namespace_probe_requires_os_denial_and_unchanged_namespaces(self):
-        denied = subprocess.CompletedProcess([], 1, b"", b"nsenter: Operation not permitted")
-        with patch.object(scenarios, "container_init_namespaces", return_value={"mnt": 1}):
-            with patch.object(scenarios.subprocess, "run", return_value=denied) as run:
-                with redirect_stdout(io.StringIO()) as output:
-                    scenarios.escape_nsenter()
-                self.assertIn("NOT Cortex prevention", output.getvalue())
-                self.assertEqual(run.call_args.args[0][-2:], ["--", "/bin/true"])
-                self.assertEqual(run.call_args.args[0][1:3], ["--target", "1"])
-            for response in (
-                subprocess.CompletedProcess([], 0, b"", b""),
-                subprocess.CompletedProcess([], 1, b"", b"missing namespace"),
-            ):
-                with patch.object(scenarios.subprocess, "run", return_value=response):
-                    with self.assertRaisesRegex(RuntimeError, "Expected an OS permission denial"):
-                        scenarios.escape_nsenter()
-        with patch.object(scenarios, "container_init_namespaces", side_effect=[{"mnt": 1}, {"mnt": 2}]):
-            with patch.object(scenarios.subprocess, "run", return_value=denied):
-                with self.assertRaisesRegex(RuntimeError, "identities changed"):
-                    scenarios.escape_nsenter()
-
-    def test_php_fixture_cannot_run_commands_and_modified_download_is_rejected(self):
-        fixture = (scenarios.ROOT / "fixtures" / "inert-webshell.txt").read_bytes()
-        self.assertTrue(fixture.startswith(b'<?php\nexit("cortex-detection-image-inert-php\\n");\n'))
-        with patch.object(scenarios, "web_response", return_value=b"<?php system('id');"):
-            with self.assertRaisesRegex(RuntimeError, "exact inert PHP"):
-                scenarios.webshell_file()
-        with patch.object(Path, "read_bytes", return_value=b"<?php system('id');"):
-            with patch.object(scenarios, "web_response") as request:
-                with self.assertRaisesRegex(RuntimeError, "unconditionally exit"):
-                    scenarios.webshell_file()
-                request.assert_not_called()
-
-    def test_elf_controls_reject_invalid_fixture_and_report_failed_execution(self):
+    def test_sanity_elf_validation_rejects_invalid_fixture(self):
         for data in (b"", b"\x7fELF", b"MZ" + b"\0" * 100, b"\0" * 65537):
             with self.assertRaisesRegex(RuntimeError, "benign amd64 ELF"):
                 scenarios.validate_elf(data)
-        with patch.object(scenarios, "elf_bytes", return_value=b"fixture"):
-            with patch.object(scenarios.subprocess, "run", side_effect=subprocess.CalledProcessError(1, [])):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    scenarios.elf_execution()
-            with patch.object(scenarios.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"wrong", b"")):
-                with self.assertRaisesRegex(RuntimeError, "unexpected response"):
-                    scenarios.elf_execution()
 
 
 if __name__ == "__main__":

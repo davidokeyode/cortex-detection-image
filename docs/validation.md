@@ -1,10 +1,23 @@
 # Verification status and AKS checklist
 
 **Two controls produced agent detections and cloud reports; matching Cortex issues
-are screenshot-confirmed.** Unit tests, cloud builds, image scans, and anonymous pulls establish
+are operator-confirmed.** Unit tests, cloud builds, image scans, and anonymous pulls establish
 different properties, not agent efficacy.
 
-## AKS qualification observations
+## Preview4 release boundary
+
+Only `web-synthetic-credentials` and `agent-report-sanity` remain in the release
+code and catalog. The seven non-triggering candidates, their fixtures and tests
+are preserved on a separate private experimental branch, not in the new image.
+See the [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md)
+and the [tested profile configuration](profiles.md).
+
+The observations below initially qualify the implementations on earlier images;
+a new preview4 digest must be tested and its actual issues confirmed before
+being called end-to-end qualified. Build success and report delivery are not
+substitutes for that gate.
+
+## Historical AKS qualification observations
 
 The isolated Standard Linux agent lab used agent **9.3.0.220**, content
 **2540-44615**, a healthy user-mode Sensor2, and a lab-only L1 policy with the
@@ -107,8 +120,10 @@ profile was read before and after this retest:
 | Original seven scenarios, including benign ELF execution/write and inert PHP | All completed; no additional local security events observed through the post-benchmark check. Completion alone does not demonstrate file inspection. |
 | EICAR written and held for 60 seconds without execution | Completed; no new local security event observed. It remains unqualified as a positive malware test for this configuration. |
 
-The two new reports are not independently console-confirmed; the screenshots
-above apply only to the earlier four issues. Malware-file classification,
+The operator subsequently confirmed **both newer issues are visible** after
+widening the Observation Time filter. The screenshots above apply only to the
+earlier four issues; the latest pair is confirmed by the operator's response,
+not a new screenshot or issue-ID/API lookup. Malware-file classification,
 inert-PHP examination, container-escape detection and prevention remain
 unvalidated. The post-test quarantine list was empty. The owned retest namespace
 was removed; the node and agent remained healthy and the cluster was left running.
@@ -220,7 +235,10 @@ this document does not predeclare them successful.
 5. Preserve evidence outside the public image and remove only the test Job and
    its namespace-scoped temporary artifacts after evidence collection.
 
-## Interpret the additional probes correctly
+## Interpret the historical additional probes correctly
+
+Except for the first two controls below, these actions belong to archived
+experiments and are not available in preview4.
 
 - `web-synthetic-credentials` is a behavioral positive control qualified against
   a real web-server process chain. It requires container UID 0 without capabilities.
