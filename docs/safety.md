@@ -1,11 +1,20 @@
 # Safety boundaries
 
 - Lab-only, disposable containers. No execution on a production or shared host.
-- No external network traffic, arbitrary destinations, arbitrary commands, exposed
+- No arbitrary destinations, arbitrary commands, exposed
   ports, actual passwords, credential dumps, service-account tokens, host mounts,
   host namespaces, Docker socket, or privileged mode.
 - Use `--network none`, dropped capabilities, no-new-privileges, read-only root,
   bounded `/tmp`, and CPU/memory/PID limits as shown in the README.
+- The only external-network exception is `vendor-elf-onwrite`, with separate
+  consent and narrowly scoped HTTPS access to the fixed Palo Alto test endpoint.
+  TLS certificate validation stays enabled; environment proxies and all
+  redirects are rejected. No tenant data, credentials or files are uploaded.
+  See [the exact constraints](vendor-elf.md); never replace deny-all with unrestricted egress.
+- The vendor response is capped at 1 MiB, must be an amd64 ELF, is written with
+  mode 0600 to private noexec/nosuid/nodev scratch, and is never executed.
+  It is removed after observation. Interrupted writes are visible failures,
+  not automatic proof of prevention. Vendor samples are not redistributed.
 - The web-server credential control requires explicit UID 0 inside the container
   and still forbids capabilities. It never accesses the host.
 - The image's `/etc/shadow` contains only two locked synthetic accounts. The action
@@ -22,7 +31,8 @@
   rule, and is not represented as malware detection.
 - No PHP fixture, namespace probe or unqualified experimental implementation is
   included in the release. Experiments stay on a separate private source branch.
-- Each scenario has a 15-second parent timeout. Process groups are cleaned up;
+- Offline controls have a 15-second parent timeout; the vendor download/write
+  action has a 90-second parent timeout and 30-second observation. Process groups are cleaned up;
   helper operations also have bounded waits. Scratch directories are private.
 - Dry-run only describes actions. Normal image startup only shows help.
 - No health endpoint, background listener, or automatic scenario loop is started.

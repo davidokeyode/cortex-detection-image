@@ -18,7 +18,7 @@ RUN apk add --no-cache build-base \
 
 FROM runtime
 ARG REVISION=uncommitted
-ARG VERSION=0.1.0-preview.4
+ARG VERSION=0.1.0-preview.5
 LABEL org.opencontainers.image.title="Cortex Detection Image" \
       org.opencontainers.image.description="Unofficial benign Cortex Linux controls. Correlate every run with agent and cloud evidence." \
       org.opencontainers.image.version=$VERSION \

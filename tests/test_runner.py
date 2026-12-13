@@ -1,13 +1,16 @@
 from contextlib import redirect_stdout, redirect_stderr
+from contextlib import ExitStack
 import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import runner
@@ -35,6 +38,28 @@ class RunnerTests(unittest.TestCase):
                     runner.main(arguments)
                 self.assertEqual(raised.exception.code, 2)
             run.assert_not_called()
+
+    def test_vendor_download_requires_separate_consent_before_any_execution(self):
+        with patch.object(runner, "run_entry") as run, redirect_stderr(io.StringIO()):
+            for arguments in (["run", "vendor-elf-onwrite", "--acknowledge-lab"],
+                              ["run-all", "--acknowledge-lab"]):
+                with self.assertRaises(SystemExit) as raised:
+                    runner.main(arguments)
+                self.assertEqual(raised.exception.code, 2)
+            run.assert_not_called()
+        child = subprocess.run(
+            [sys.executable, str(runner.APP / "scenarios.py"), "vendor-elf-onwrite"],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(child.returncode, 2)
+        with patch.object(runner, "preflight"), patch.object(runner, "execute", return_value={
+            "outcome": "executed", "exit_code": 0, "output": "fixture observed"
+        }) as execute:
+            result, _, _ = self.call("run", "vendor-elf-onwrite", "--acknowledge-lab",
+                                     "--allow-vendor-download")
+            self.assertEqual(result, 0)
+            self.assertEqual(execute.call_args.args[0][-1], "--allow-vendor-download")
+            self.assertGreater(execute.call_args.kwargs["timeout"], runner.TIMEOUT_SECONDS)
 
     def test_unknown_id_and_destination_argument_are_rejected(self):
         with redirect_stderr(io.StringIO()):
@@ -89,7 +114,7 @@ class RunnerTests(unittest.TestCase):
     def test_run_all_stops_on_failure_and_never_claims_detection(self):
         failure = {"outcome": "execution_failed", "exit_code": -9, "output": ""}
         with patch.object(runner, "preflight"), patch.object(runner, "execute", return_value=failure) as execute:
-            result, output, _ = self.call("run-all", "--acknowledge-lab")
+            result, output, _ = self.call("run-all", "--acknowledge-lab", "--allow-vendor-download")
             self.assertEqual(result, 4)
             self.assertEqual(execute.call_count, 1)
             records = [json.loads(line) for line in output.splitlines()]
@@ -140,6 +165,80 @@ class RunnerTests(unittest.TestCase):
 
 
 class ScenarioBoundaryTests(unittest.TestCase):
+    def test_vendor_fetch_is_bounded_and_refuses_invalid_files_and_redirects(self):
+        valid = bytearray(64)
+        valid[:6] = b"\x7fELF\x02\x01"
+        valid[18:20] = b"\x3e\x00"
+        for content, status, accepted in (
+            (bytes(valid), 200, True), (b"MZ" + b"\0" * 64, 200, False),
+            (bytes(valid) + b"\0" * scenarios.VENDOR_ELF_LIMIT, 200, False),
+            (bytes(valid), 503, False),
+        ):
+            response = io.BytesIO(content)
+            response.status = status
+            opener = Mock()
+            opener.open.return_value = response
+            with patch.object(scenarios.urllib.request, "build_opener", return_value=opener) as build:
+                if accepted:
+                    self.assertEqual(scenarios.vendor_elf_bytes(), bytes(valid))
+                else:
+                    with self.assertRaises(RuntimeError):
+                        scenarios.vendor_elf_bytes()
+                opener.open.assert_called_once_with(scenarios.VENDOR_ELF_URL, timeout=20)
+                self.assertEqual(build.call_args.args[0].proxies, {})
+        with self.assertRaisesRegex(RuntimeError, "refusing another destination"):
+            scenarios.NoVendorRedirect().redirect_request(None, None, 302, "", {}, "https://example.com/")
+
+    def test_vendor_write_never_executes_and_cleans_up_on_success_or_error(self):
+        content = b"inert test-only bytes"
+        factory = tempfile.TemporaryDirectory
+        for failure in ("none", "observation", "write"):
+            created = []
+            with factory() as outer, ExitStack() as stack:
+                def scratch(**kwargs):
+                    result = factory(dir=outer)
+                    created.append(Path(result.name))
+                    return result
+
+                def observe(seconds):
+                    self.assertEqual((created[0] / "vendor-wildfire-test.elf").read_bytes(), content)
+                    if failure == "observation":
+                        raise RuntimeError("observation failed")
+
+                stack.enter_context(patch.object(scenarios.os, "statvfs",
+                                                 return_value=SimpleNamespace(f_flag=7), create=True))
+                for flag, value in (("ST_NOEXEC", 1), ("ST_NOSUID", 2), ("ST_NODEV", 4)):
+                    stack.enter_context(patch.object(scenarios.os, flag, value, create=True))
+                stack.enter_context(patch.object(scenarios, "vendor_elf_bytes", return_value=content))
+                stack.enter_context(patch.object(scenarios.tempfile, "TemporaryDirectory", side_effect=scratch))
+                stack.enter_context(patch.object(scenarios.time, "sleep", side_effect=observe))
+                if failure == "write":
+                    stack.enter_context(patch.object(Path, "open", side_effect=PermissionError("write denied")))
+                process = stack.enter_context(patch.object(scenarios.subprocess, "Popen"))
+                with redirect_stdout(io.StringIO()) as output:
+                    if failure != "none":
+                        expected = "observation failed" if failure == "observation" else "write was interrupted"
+                        with self.assertRaisesRegex(RuntimeError, expected):
+                            scenarios.vendor_elf_onwrite()
+                    else:
+                        scenarios.vendor_elf_onwrite()
+                        records = [json.loads(line) for line in output.getvalue().splitlines()]
+                        self.assertTrue(all(record["never_executed"] for record in records))
+                        self.assertEqual(records[-1]["detection_status"], "unverified")
+                process.assert_not_called()
+                self.assertFalse(created[0].exists())
+
+    def test_vendor_refuses_executable_scratch_before_fetching(self):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(scenarios.os, "statvfs",
+                                             return_value=SimpleNamespace(f_flag=0), create=True))
+            for flag, value in (("ST_NOEXEC", 1), ("ST_NOSUID", 2), ("ST_NODEV", 4)):
+                stack.enter_context(patch.object(scenarios.os, flag, value, create=True))
+            fetch = stack.enter_context(patch.object(scenarios, "vendor_elf_bytes"))
+            with self.assertRaisesRegex(runner.PreflightError, "noexec,nosuid,nodev"):
+                scenarios.vendor_elf_onwrite()
+            fetch.assert_not_called()
+
     def test_web_listener_and_handler_cannot_evaluate_request_input(self):
         configuration = scenarios.lighttpd_config(45678, Path("/tmp/example"))
         self.assertIn('server.bind = "127.0.0.1"', configuration)
@@ -208,7 +307,8 @@ class ScenarioBoundaryTests(unittest.TestCase):
             self.assertTrue(entry["limitation"])
             self.assertIn(entry["validation"]["cloud_issue"], ("operator-confirmed", "screenshot-confirmed"))
             self.assertTrue(entry["validation"]["observed_issue_title"])
-            self.assertTrue(entry["validation"]["observed_rule_id"])
+            self.assertTrue(entry["validation"].get("observed_rule_id")
+                            or entry["validation"].get("observed_module_ids"))
 
     def test_sanity_elf_validation_rejects_invalid_fixture(self):
         for data in (b"", b"\x7fELF", b"MZ" + b"\0" * 100, b"\0" * 65537):

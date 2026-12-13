@@ -120,18 +120,24 @@ def execute(command, timeout=TIMEOUT_SECONDS):
         }
 
 
-def run_entry(entry, dry_run=False):
+def run_entry(entry, dry_run=False, allow_vendor_download=False):
     run_id = str(uuid.uuid4())
+    timeout = entry.get("timeout_seconds", TIMEOUT_SECONDS)
     if dry_run:
         emit("dry_run", entry["id"], run_id, action=entry["action"], policy=entry["policy"],
-             root_required=entry["root_required"], timeout_seconds=TIMEOUT_SECONDS,
+             root_required=entry["root_required"], timeout_seconds=timeout,
              test_kind=entry["test_kind"])
         return 0
     emit("started", entry["id"], run_id, module=entry["module"], action=entry["action"],
          test_kind=entry["test_kind"])
     try:
+        if entry.get("requires_vendor_download") and not allow_vendor_download:
+            raise PreflightError("This action also requires explicit vendor-download consent.")
         preflight(entry)
-        result = execute([sys.executable, "-E", "-s", str(APP / "scenarios.py"), entry["id"]])
+        command = [sys.executable, "-E", "-s", str(APP / "scenarios.py"), entry["id"]]
+        if entry.get("requires_vendor_download"):
+            command.append("--allow-vendor-download")
+        result = execute(command, timeout=timeout)
     except PreflightError as error:
         emit("preflight_failed", entry["id"], run_id, test_kind=entry["test_kind"], error=str(error))
         return 3
@@ -161,7 +167,13 @@ def menu(entries):
     if input("Type LAB to acknowledge isolated lab execution: ").strip() != "LAB":
         print("Cancelled; no scenario executed.", file=sys.stderr)
         return 2
-    return run_entry(entry)
+    allow_download = False
+    if entry.get("requires_vendor_download"):
+        allow_download = input("Type DOWNLOAD to allow the fixed Palo Alto HTTPS test-file download: ").strip() == "DOWNLOAD"
+        if not allow_download:
+            print("Cancelled; no download or scenario executed.", file=sys.stderr)
+            return 2
+    return run_entry(entry, allow_vendor_download=allow_download)
 
 
 def main(argv=None):
@@ -179,6 +191,8 @@ def main(argv=None):
         if name == "run":
             command.add_argument("id", choices=entries)
         command.add_argument("--acknowledge-lab", action="store_true")
+        command.add_argument("--allow-vendor-download", action="store_true",
+                             help="Allow only the fixed Palo Alto HTTPS test-file download; requires scoped lab egress.")
         command.add_argument("--dry-run", action="store_true", help="Describe actions only; no preflight or execution.")
     arguments = parser.parse_args(argv)
     if arguments.command is None:
@@ -195,9 +209,12 @@ def main(argv=None):
         return menu(entries)
     if not arguments.dry_run and not arguments.acknowledge_lab:
         parser.error("Execution requires --acknowledge-lab and an isolated disposable container.")
-    selected = [entries[arguments.id]] if arguments.command == "run" else entries.values()
+    selected = [entries[arguments.id]] if arguments.command == "run" else list(entries.values())
+    if (not arguments.dry_run and not arguments.allow_vendor_download
+            and any(entry.get("requires_vendor_download") for entry in selected)):
+        parser.error("The vendor-file action requires --allow-vendor-download and scoped vendor-only HTTPS egress.")
     for entry in selected:
-        result = run_entry(entry, arguments.dry_run)
+        result = run_entry(entry, arguments.dry_run, arguments.allow_vendor_download)
         if result:
             return result
     return 0

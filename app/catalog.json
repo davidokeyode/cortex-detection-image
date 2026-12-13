@@ -50,5 +50,33 @@
       "observed_issue_severity": "Medium"
     },
     "limitation": "An empirically qualified diagnostic-content test, not a documented stable vendor test API or malware/escape/reverse-shell validation. Three qualification/preview3 runs have matching operator-confirmed issues. Content can change the rule. Every new digest/run still requires independent issue verification; execution success never establishes detection."
+  },
+  {
+    "id": "vendor-elf-onwrite",
+    "title": "Official vendor ELF test file: write-only malware examination",
+    "module": "ELF on-write examination / Local Analysis Malware",
+    "action": "With separate download consent and narrowly scoped HTTPS egress, retrieve only Palo Alto's official ELF test file, write it with mode 0600 in noexec scratch, observe for 30 seconds, and remove it. Never execute the downloaded file.",
+    "source": "https://cortex-docs.paloaltonetworks.com/cortex-xdr/protect-your-endpoints/endpoint-protection/malware-protection.md",
+    "fixture_source": "https://docs.paloaltonetworks.com/advanced-wildfire/administration/configure-advanced-wildfire-analysis/verify-wildfire-submissions/test-a-sample-malware-file",
+    "agent_type": "Standard Linux",
+    "policy": "Tested baseline: Malware > On-write File Examination > ELF files = Enabled; ELF Execution Examination = Report, unknown action Run Local Analysis, upload enabled. No execution or custom hash/rule. See docs/profiles.md.",
+    "root_required": false,
+    "requires_vendor_download": true,
+    "timeout_seconds": 90,
+    "test_kind": "vendor-file-positive-control",
+    "required_executables": [],
+    "capability_status": "documented",
+    "detection_status": "unverified",
+    "validation": {
+      "agent_version": "9.3.0.220",
+      "content_version": "2540-44631",
+      "local_security_event": "observed",
+      "observed_module_ids": [311, 337],
+      "observed_yara_rule": "elf.elf_generic_trojan_9",
+      "cloud_issue": "operator-confirmed",
+      "confirmed_runs": 1,
+      "observed_issue_title": "Local Analysis Malware"
+    },
+    "limitation": "The prototype produced a matching operator-confirmed issue from an official vendor test ELF written without execution. The vendor generates new hashes and its fixture may change; future runs and the release digest need fresh issue correlation. Two local events do not imply two console issues. The image does not redistribute the sample. Only the fixed vendor HTTPS endpoint is permitted; proxies and redirects are rejected. No cryptominer, credential-gathering, escape or exploit-module coverage is inferred."
   }
 ]

@@ -37,7 +37,8 @@ tags. The version argument is also recorded in the OCI image label. Use a new
 version and source commit for each release; never replace a published preview.
 
 The multi-step ACR task builds locally on its ephemeral worker, runs unit tests,
-checks both released scenarios in restricted child containers, rejects retired
+checks the two offline controls in restricted child containers, enforces vendor
+download consent and no-egress failure without downloading a sample, rejects retired
 IDs, checks that experimental fixtures are absent, and scans the exact
 local image with pinned Trivy. High/critical vulnerabilities and secret findings
 are separate failing gates. Only then does the task push preview and commit tags.
@@ -54,7 +55,7 @@ After those checks, enable anonymous pulls on the dedicated registry, then use a
 fresh credential-free client to fetch the actual image manifest **and blobs**.
 Compare digests and run a harmless smoke test against the immutable digest.
 The manual `Verify anonymous publication` workflow takes that digest, checks the
-CLI and acknowledgement refusal, and functionally exercises both released actions in
+CLI and acknowledgement refusal, and functionally exercises both offline controls in
 separate restricted containers. Its successful result verifies execution, not
 Cortex detections. Remove rejected and intermediate images before enabling public
 reads, and lock the final release and commit tags against overwriting. Preserve
@@ -65,6 +66,9 @@ as sufficient evidence. Do not clear the user's normal Docker credentials.
 
 Anonymous access applies to **every repository in the registry**. Never mix private
 images or Cortex agent packages into it. Keep GitHub private.
+The separately named `cortex-detection-experiments` images are unqualified lab
+artifacts, not releases. Their builds do not imply the release scanner or
+issue-confirmation gates passed.
 
 ## Detection qualification is a separate gate
 

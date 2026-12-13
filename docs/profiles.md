@@ -1,7 +1,7 @@
 # Tested profile settings and issue verification
 
 These are the **tested baseline**, not a mathematically minimal set of settings.
-The two included actions have created issues with Standard Linux agent
+The original two actions have created issues with Standard Linux agent
 **9.3.0.220**, content **2540-44615**, and healthy user-mode Sensor2
 **1.4.3-973** on the protected AKS node. Other versions and Cloud Optimized agents
 require separate qualification.
@@ -9,6 +9,8 @@ require separate qualification.
 Preview4 was also verified on content **2540-44631**, with the same applied
 settings and two newly operator-confirmed issues. See
 [digest-specific results](validation.md#preview4-release-boundary).
+The added official vendor ELF prototype created an operator-confirmed
+**Local Analysis Malware** issue on content **2540-44631**, with no profile change.
 
 ## Lab profile
 
@@ -35,7 +37,7 @@ settings and two newly operator-confirmed issues. See
 | Treat Grayware as Malware | Disabled | Preserved ELF baseline |
 | Local File Threat Examination | Enabled | Preserved, but not the behavioral Anti Webshell module |
 | Local File Threat: Terminate Malicious Processes / Quarantine Malicious Files | Enabled / Enabled | Preserved; profile is not globally report-only |
-| On-write File Examination: ELF files | Enabled | Preserved; not a prerequisite established for the two released actions |
+| On-write File Examination: ELF files | Enabled | `vendor-elf-onwrite`; no execution of the vendor sample |
 | Breach and Attack Simulation Tools Settings | Disabled | Preserved baseline; this is not an alert-generation switch |
 
 The sanity action additionally depends on the **installed built-in C01 Report
@@ -65,6 +67,12 @@ Never publish raw policy exports, API credentials or agent packages.
 | --- | --- | --- | --- |
 | `web-synthetic-credentials` | UID 0; all capabilities dropped | Anti Webshell Protection - 1756707508 (High) | `bioc.linux.webshell_file_access` / `webshell_sensitive_file_access` |
 | `agent-report-sanity` | UID 10001; all capabilities dropped | Suspicious Process Creation (Medium) | `c01_report` / `SHELL_RULES-C01 Report Sanity` |
+| `vendor-elf-onwrite` | UID 10001; all capabilities dropped; noexec scratch and temporary vendor-only HTTPS | Local Analysis Malware | Modules 311 and 337 observed; YARA rule `elf.elf_generic_trojan_9` on the latter |
+
+For the vendor-file action, additionally correlate the SHA-256 printed by the
+runner. A fresh vendor download has a new hash. This is an ELF examination test,
+not EICAR, a kernel-module test, or validation of a separate behavioral protection.
+See [download consent and isolation](vendor-elf.md).
 
 The qualified Report-mode events had `blocked=false`. Do not infer malware-file
 classification from the console's Malware category, or prevention from a
@@ -132,6 +140,15 @@ Protection among Linux-supported protections. The separate Malware capability
 **In-process shellcode protection** is Windows-only in that matrix; do not
 conflate it with Linux exploit Shellcode Protection. Likewise, Data Execution
 Prevention (DEP) is not listed as a Linux agent module there.
+
+The [agent 9.3 Linux requirements](https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.3/cortex-xdr-agent-for-linux/cortex-xdr-agent-for-linux-requirements.md)
+require **glibc** for containerized ROP Mitigation and Brute Force Protection;
+without it those two modules are disabled. The Alpine release uses musl, so
+those experiments need a separate glibc-based image. This does not disable all
+other protection modules. The
+[9.3 operation-mode table](https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.3/cortex-xdr-agent-for-linux.md)
+also excludes Kernel Integrity Monitoring/Kernel Module Examination and Local
+Privilege Escalation from user mode; the lab uses Sensor2 user mode.
 
 The protected-process list includes real `lighttpd`, `nginx`, `apache2`, `java`
 and `node` processes. Launching these normally is not an exploitation test, and

@@ -1,12 +1,18 @@
 """Fixed, container-local actions. Run only through the consent-gated runner."""
 
 import http.client
+import hashlib
+import json
+import os
 from pathlib import Path
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 
 from runner import APP, PreflightError, catalog, preflight
 
@@ -15,6 +21,57 @@ LOOPBACK = "127.0.0.1"
 ELF_MARKER = b"cortex-detection-image-benign-elf\n"
 ELF_PATH = ROOT / "fixtures" / "elf-marker"
 SANITY_PATH = ROOT / "fixtures" / "c01_report_ptkutkyuqwertyuiopasdfghjklzxcvbnm1234567890"
+VENDOR_ELF_URL = "https://wildfire.paloaltonetworks.com/publicapi/test/elf"
+VENDOR_ELF_LIMIT = 1048576
+
+
+class NoVendorRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("Vendor test download redirected; refusing another destination.")
+
+
+def vendor_elf_bytes():
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), NoVendorRedirect(),
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+    )
+    with opener.open(VENDOR_ELF_URL, timeout=20) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Vendor test download returned HTTP {response.status}.")
+        data = response.read(VENDOR_ELF_LIMIT + 1)
+    if (not 64 <= len(data) <= VENDOR_ELF_LIMIT or data[:6] != b"\x7fELF\x02\x01"
+            or data[18:20] != b"\x3e\x00"):
+        raise RuntimeError("Vendor response is not a bounded amd64 ELF test file.")
+    return data
+
+
+def vendor_elf_onwrite():
+    flags = os.statvfs("/tmp").f_flag
+    required = os.ST_NOEXEC | os.ST_NOSUID | os.ST_NODEV
+    if flags & required != required:
+        raise PreflightError("The vendor test requires /tmp mounted noexec,nosuid,nodev.")
+    data = vendor_elf_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    with tempfile.TemporaryDirectory(prefix="cortex-vendor-elf-", dir="/tmp") as directory:
+        target = Path(directory) / "vendor-wildfire-test.elf"
+        print(json.dumps({"event": "vendor_fixture_downloaded", "sha256": digest,
+                          "bytes": len(data), "never_executed": True}), flush=True)
+        try:
+            with target.open("xb") as output:
+                os.chmod(target, 0o600)
+                output.write(data)
+                output.flush()
+                os.fsync(output.fileno())
+            state = "written"
+        except (PermissionError, FileNotFoundError) as error:
+            state = "write_interrupted"
+            print(json.dumps({"event": state, "error": str(error), "sha256": digest,
+                              "detection_status": "unverified"}), flush=True)
+            raise RuntimeError("Test file write was interrupted; verify agent evidence before inferring prevention.") from error
+        time.sleep(30)
+        print(json.dumps({"event": "vendor_fixture_observed", "sha256": digest,
+                          "write_state": state, "file_present": target.exists(),
+                          "never_executed": True, "detection_status": "unverified"}), flush=True)
 
 
 def lighttpd_config(port, scratch):
@@ -126,17 +183,20 @@ def agent_report_sanity():
 ACTIONS = {
     "web-synthetic-credentials": web_synthetic_credentials,
     "agent-report-sanity": agent_report_sanity,
+    "vendor-elf-onwrite": vendor_elf_onwrite,
 }
 
 
 if __name__ == "__main__":
     # No arbitrary action, path, host, port, command, or shell input is accepted.
-    if len(sys.argv) != 2 or sys.argv[1] not in ACTIONS:
+    if (len(sys.argv) < 2 or sys.argv[1] not in ACTIONS
+            or sys.argv[2:] != (["--allow-vendor-download"] if sys.argv[1] == "vendor-elf-onwrite" else [])):
         print("ERROR: invoke a catalog scenario through the runner.", file=sys.stderr)
         sys.exit(2)
     try:
         preflight(catalog()[sys.argv[1]])
         ACTIONS[sys.argv[1]]()
-    except (PreflightError, OSError, RuntimeError, subprocess.SubprocessError, http.client.HTTPException) as error:
+    except (PreflightError, OSError, RuntimeError, subprocess.SubprocessError,
+            http.client.HTTPException, urllib.error.URLError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         sys.exit(4)

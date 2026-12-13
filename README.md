@@ -6,8 +6,10 @@ Networks product or certification.
 
 ## Release scope: issue-confirmed controls only
 
-Preview4 includes only the two actions that created matching Cortex issues in
-the qualification lab. The seven non-triggering candidates have been removed
+The preview5 candidate adds a write-only official vendor ELF test to the two
+existing issue-confirmed controls. Its prototype created **Local Analysis Malware**
+and was confirmed by the operator; the new image digest still needs qualification.
+The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
 private **`experiments/preview3-unqualified`** branch; see the
 [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md). Older preview images retain their
@@ -17,8 +19,9 @@ original contents and are not the issue-only release.
 | --- | --- | --- |
 | `web-synthetic-credentials` | **Anti Webshell Protection - 1756707508**, High | A real web-server child reads only the image's verified locked synthetic accounts. Behavioral detection, not malicious-file classification. Requires container UID 0 with no capabilities. |
 | `agent-report-sanity` | **Suspicious Process Creation**, Medium | A benign ELF launched by Bash matches the installed C01 Report Sanity rule. Synthetic reporting-path check, not malware, reverse-shell or escape detection. |
+| `vendor-elf-onwrite` | **Local Analysis Malware** | Downloads only Palo Alto's official ELF test file with additional consent, writes it in noexec scratch and never executes it. Requires ELF on-write examination and temporary vendor-only HTTPS egress. |
 
-Each action produced issues on three qualification/preview3 runs, using Standard
+The original two actions produced issues on three qualification/preview3 runs, using Standard
 Linux agent **9.3.0.220**, content **2540-44615**, healthy user-mode Sensor2 and
 the [documented lab profile](docs/profiles.md). The first two runs per action were
 screenshot-confirmed; the operator confirmed the third after widening the
@@ -33,9 +36,11 @@ correlates an actual issue. Neither local security events nor HTTP 200 alone
 satisfy release qualification. Content, policy and platform changes require
 revalidation; the diagnostic rule is not a stable vendor testing API.
 
-There are no live malware samples, working webshells, real credentials, custom
-rules, hash blocks, miners or host-escape exploits in the image. No malware-file
-or container-escape detection coverage is claimed.
+There are no bundled malware samples, working webshells, real credentials,
+custom rules, hash blocks, miners or host-escape exploits in the release image.
+The vendor test file is fetched only after explicit consent and is never
+executed. No container-escape, cryptominer, credential-gathering-module or
+exploit-module coverage is claimed.
 
 ## Configure and inspect
 
@@ -83,7 +88,12 @@ input, and verifies the synthetic fixture and response without printing secrets.
 See [safety boundaries](docs/safety.md).
 
 For the terminal menu, add `-it` and use `menu`; each choice requires confirmation.
-`run-all --acknowledge-lab` requires container UID 0 and stops on any error.
+The vendor action additionally requires typing `DOWNLOAD`, or passing
+`--allow-vendor-download` on the CLI. It refuses proxies, redirects and
+non-ELF/oversized responses. See [vendor test isolation](docs/vendor-elf.md).
+`run-all --acknowledge-lab --allow-vendor-download` requires container UID 0
+and the scoped vendor network exception, and stops on any error. Without the
+download opt-in, `run-all` refuses before executing anything.
 Separate runs are preferable because prevention may terminate a whole chain.
 
 JSON Lines include a run ID, UTC timestamp, scenario ID, test kind and execution
@@ -111,8 +121,9 @@ docker build --platform linux/amd64 -t cortex-detection-image:local .
 sh scripts/check-image.sh cortex-detection-image:local
 ```
 
-Build checks verify both actions in restricted containers, reject all retired
-IDs, and check that experimental fixtures are absent. They do not establish
+Build checks exercise the two offline controls in restricted containers, verify
+vendor consent and no-egress failure, reject all retired IDs, and check that
+experimental fixtures are absent. They do not download the vendor fixture or establish
 Cortex efficacy. [Publication](docs/publication.md) additionally requires scans,
 an anonymous digest pull, and independent issue-level qualification.
 

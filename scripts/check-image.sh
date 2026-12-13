@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 root = Path("/opt/cortex-detection-image")
 catalog = json.loads((root / "app/catalog.json").read_text())
-assert {entry["id"] for entry in catalog} == {"web-synthetic-credentials", "agent-report-sanity"}
+assert {entry["id"] for entry in catalog} == {"web-synthetic-credentials", "agent-report-sanity", "vendor-elf-onwrite"}
 assert all(entry["validation"]["cloud_issue"] in ("operator-confirmed", "screenshot-confirmed") for entry in catalog)
 for name in ("experiments", "fixtures/inert-webshell.txt", "www/probe.sh", "www/inert-php.sh"):
     assert not (root / name).exists(), name
@@ -25,6 +25,9 @@ for scenario in loopback-shell web-child synthetic-credentials elf-execution elf
     docker run --rm --network none "$image" run "$scenario" --dry-run || result=$?
     test "$result" -eq 2
 done
+result=0
+docker run --rm --network none "$image" run vendor-elf-onwrite --acknowledge-lab || result=$?
+test "$result" -eq 2
 
 run_scenario() {
     scenario=$1
@@ -37,4 +40,10 @@ run_scenario() {
 
 run_scenario agent-report-sanity
 run_scenario web-synthetic-credentials --user 0:0
-echo 'PASS: two isolated scenarios completed; this build check does not establish Cortex issues.'
+result=0
+docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+    --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
+    --memory 128m --cpus 0.5 --pids-limit 64 \
+    "$image" run vendor-elf-onwrite --acknowledge-lab --allow-vendor-download || result=$?
+test "$result" -eq 4
+echo 'PASS: two offline controls completed; vendor consent and no-egress failure enforced. No Cortex issue claim.'

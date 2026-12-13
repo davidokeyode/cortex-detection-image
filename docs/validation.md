@@ -1,13 +1,38 @@
 # Verification status and AKS checklist
 
-**Two controls produced agent detections and cloud reports; matching Cortex issues
-are operator-confirmed.** Unit tests, cloud builds, image scans, and anonymous pulls establish
+**The two existing controls and the new official vendor ELF prototype produced
+operator-confirmed Cortex issues.** Unit tests, cloud builds, image scans, and anonymous pulls establish
 different properties, not agent efficacy.
+
+## Preview5 candidate: real file-examination evidence
+
+An explicitly approved write-only download of Palo Alto's official WildFire ELF
+test file produced two fresh container-correlated security events at
+**07:59:47 UTC on 13 December 2026**. The operator confirmed a matching
+**Local Analysis Malware** issue. The issue ID is retained in private evidence.
+Agent 9.3.0.220/content 2540-44631 and the applied profile were unchanged.
+
+The 8,608-byte amd64 ELF was written with mode 0600 in verified
+noexec/nosuid/nodev scratch and never executed. Modules 311 and 337 produced
+events; module 337 included YARA rule `elf.elf_generic_trojan_9`. Both had
+`blocked=false`, and both reports had successful cloud acknowledgements. The
+file remained present during observation and was removed by the test.
+Two events are not claimed as two console issues.
+
+The initial FQDN network-policy attempt failed before download because the
+cluster's Cilium L7 proxy is disabled. The retry used a verified vendor IPv4
+address, hostname pinning, normal TLS certificate validation and a temporary
+pod-selected `/32` TCP-443 NetworkPolicy. The exception was removed immediately
+after the request. No protection or cluster-wide networking setting was changed.
+
+This prototype qualifies the candidate procedure, **not yet a new release
+digest**. Preview5 contains the additional consent-gated downloader rather than
+redistributing the sample. Its exact digest must be independently tested.
 
 ## Preview4 release boundary
 
-Only `web-synthetic-credentials` and `agent-report-sanity` remain in the release
-code and catalog. The seven non-triggering candidates, their fixtures and tests
+Preview4 contains only `web-synthetic-credentials` and `agent-report-sanity`.
+The seven non-triggering candidates, their fixtures and tests
 are preserved on a separate private experimental branch, not in the new image.
 See the [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md)
 and the [tested profile configuration](profiles.md).

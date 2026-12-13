@@ -1,7 +1,7 @@
 # Detection evidence matrix
 
 The release catalog contains **only issue-confirmed control implementations**.
-Both qualified actions produced matching Cortex issues in three lab runs each.
+The original two actions produced matching Cortex issues in three lab runs each.
 The first two runs per action were screenshot-confirmed. The operator confirmed
 the third pair after including 13 December in the console's date filter.
 Individual tenant issue IDs were not supplied. New digests/runs still require
@@ -11,6 +11,7 @@ end-to-end verification; neither execution nor report delivery proves an issue.
 | --- | --- | --- |
 | `web-synthetic-credentials` | Behavioral/Anti Webshell Protection. A real lighttpd CGI child runs `cat` against the image's exact locked synthetic `/etc/shadow`; no real credentials, request input evaluation or external connection. | Anti Webshell Protection - 1756707508, High. Rule `bioc.linux.webshell_file_access`, name `webshell_sensitive_file_access`, module 345, `blocked=false`. This is not Local File Threat Examination or malicious-file classification. |
 | `agent-report-sanity` | Malicious Child Process Protection. Bash launches an exact copy of the original benign ELF under the installed C01 diagnostic basename. | Suspicious Process Creation, Medium. Rule `c01_report`, name `SHELL_RULES-C01 Report Sanity`, module 319, `blocked=false`. Diagnostic pipeline check, not malware, reverse-shell or escape coverage. Not a documented stable vendor test API. |
+| `vendor-elf-onwrite` | On-write ELF examination of Palo Alto's official WildFire ELF test file, without execution. | Prototype: operator-confirmed Local Analysis Malware. Container-correlated modules 311 and 337; the latter carried YARA rule `elf.elf_generic_trojan_9`. Two local events do not establish two issues. New release digest must be independently qualified. |
 
 The [catalog](../app/catalog.json) contains historical validation, expected issue
 titles and policy prerequisites. Its `detection_status: unverified` describes
@@ -38,11 +39,13 @@ by the OS is not Cortex prevention. EICAR did not create an observed event in
 the Linux lab; enabling the ELF selector does not establish EICAR coverage.
 No profile change is currently qualified as a remedy for those results.
 
-No safe, vendor-supported positive Linux malware-file or host-escape test was
-established from the reviewed sources and lab runs. Do not substitute:
+The subsequent official vendor ELF test established positive malware-file
+coverage without execution. No positive host-escape test has been established.
+Do not substitute:
 
 - Custom BIOCs, correlations, manually blocked hashes or unknown-file blocking.
-- Live malware, working webshells, real miners or host-escape exploits.
+- Live malware, working webshells or host-escape exploits. The explicitly
+  approved offline miner experiment is separate and not a release action.
 - Renaming a reporting control and claiming it validates another module.
 - Agentless, admission, posture or image-vulnerability findings for an XDR Agent issue.
 
