@@ -47,7 +47,7 @@ version and source commit for each release; never replace a published preview.
 
 The multi-step ACR task builds locally on its ephemeral worker, runs unit tests,
 checks the two offline controls in restricted child containers, enforces vendor
-download consent and no-egress failure without downloading a sample, rejects retired
+download consent, UID 0 refusal and no-egress failure without downloading a sample, rejects retired
 IDs, checks that experimental fixtures are absent, and scans the exact
 local image with pinned Trivy. High/critical vulnerabilities and secret findings
 are separate failing gates. Only then does the task push preview and commit tags.

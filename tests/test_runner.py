@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -205,10 +204,6 @@ class ScenarioBoundaryTests(unittest.TestCase):
                     if failure == "observation":
                         raise RuntimeError("observation failed")
 
-                stack.enter_context(patch.object(scenarios.os, "statvfs",
-                                                 return_value=SimpleNamespace(f_flag=7), create=True))
-                for flag, value in (("ST_NOEXEC", 1), ("ST_NOSUID", 2), ("ST_NODEV", 4)):
-                    stack.enter_context(patch.object(scenarios.os, flag, value, create=True))
                 stack.enter_context(patch.object(scenarios, "vendor_elf_bytes", return_value=content))
                 stack.enter_context(patch.object(scenarios.tempfile, "TemporaryDirectory", side_effect=scratch))
                 stack.enter_context(patch.object(scenarios.time, "sleep", side_effect=observe))
@@ -228,16 +223,15 @@ class ScenarioBoundaryTests(unittest.TestCase):
                 process.assert_not_called()
                 self.assertFalse(created[0].exists())
 
-    def test_vendor_refuses_executable_scratch_before_fetching(self):
-        with ExitStack() as stack:
-            stack.enter_context(patch.object(scenarios.os, "statvfs",
-                                             return_value=SimpleNamespace(f_flag=0), create=True))
-            for flag, value in (("ST_NOEXEC", 1), ("ST_NOSUID", 2), ("ST_NODEV", 4)):
-                stack.enter_context(patch.object(scenarios.os, flag, value, create=True))
-            fetch = stack.enter_context(patch.object(scenarios, "vendor_elf_bytes"))
-            with self.assertRaisesRegex(runner.PreflightError, "noexec,nosuid,nodev"):
-                scenarios.vendor_elf_onwrite()
-            fetch.assert_not_called()
+    def test_vendor_download_refuses_root_and_web_control_requires_root(self):
+        entries = runner.catalog()
+        vendor, web = entries["vendor-elf-onwrite"], entries["web-synthetic-credentials"]
+        with self.assertRaisesRegex(runner.PreflightError, "non-root"):
+            runner.check_user(vendor, 0)
+        runner.check_user(vendor, 10001)
+        with self.assertRaisesRegex(runner.PreflightError, "UID 0"):
+            runner.check_user(web, 10001)
+        runner.check_user(web, 0)
 
     def test_web_listener_and_handler_cannot_evaluate_request_input(self):
         configuration = scenarios.lighttpd_config(45678, Path("/tmp/example"))

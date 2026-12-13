@@ -8,17 +8,19 @@
   bounded `/tmp`, and CPU/memory/PID limits as shown in the README.
 - The portable Kubernetes manifest applies default-deny ingress/egress to its
   two offline Jobs. A CNI enforcing standard Kubernetes NetworkPolicy is
-  required; the manifest does not use cloud-specific node access or APIs.
-- The only external-network exception is `vendor-elf-onwrite`, with separate
-  consent and narrowly scoped HTTPS access to the fixed Palo Alto test endpoint.
+  required; the manifests do not use cloud-specific node access or APIs.
+- The only external-network exception is `vendor-elf-onwrite`, in its own
+  opt-in manifest and namespace. Its pod may reach only DNS and public TCP 443;
+  the downloader itself enforces the single fixed Palo Alto test URL.
   TLS certificate validation stays enabled; environment proxies and all
   redirects are rejected. No tenant data, credentials or files are uploaded.
-  See [the exact constraints](vendor-elf.md); never replace deny-all with unrestricted egress.
-- The no-download Kubernetes manifest intentionally excludes `vendor-elf-onwrite`.
-  The vendor supplies a fresh test file from its service; explicit permission
-  to redistribute that fixture in the public image has not been established.
-- The vendor response is capped at 1 MiB, must be an amd64 ELF, is written with
-  mode 0600 to private noexec/nosuid/nodev scratch, and is never executed.
+  See [the exact constraints](vendor-elf.md); never give the offline Jobs egress.
+- The vendor supplies a fresh test file from its service; explicit permission
+  to redistribute that fixture in the public image has not been established,
+  so the image never contains it.
+- The vendor response is capped at 1 MiB, must be an amd64 ELF, is written by a
+  non-root, capability-free process with mode 0600 to private scratch, and is
+  never executed. The runner refuses UID 0 for this action.
   It is removed after observation. Interrupted writes are visible failures,
   not automatic proof of prevention. Vendor samples are not redistributed.
 - The web-server credential control requires explicit UID 0 inside the container

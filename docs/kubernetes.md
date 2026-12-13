@@ -6,12 +6,15 @@ Kubernetes Jobs, and a CNI that enforces standard NetworkPolicy.
 After connecting to your cluster, the deployment uses only `curl` to download
 the public manifest and `kubectl` to apply the YAML. No GitHub login, Python
 setup helper, cloud-provider CLI, node login, Cilium API, or cloud-specific
-resource is used by the test deployment.
+resource is used by the test deployment. A second, optional manifest adds the
+[malware-file test](#optional-malware-file-test-separate-manifest) using the
+same two commands.
 
 The Cortex agent must already be installed on the Linux node and healthy.
 Use the [tested Cortex profile settings](profiles.md). The two offline controls
 use behavioral protection and the installed C01 reporting diagnostic. They do
-not validate on-write ELF malware examination; that is a separate test below.
+not validate on-write ELF malware examination; that is the
+[separate malware-file manifest](#optional-malware-file-test-separate-manifest).
 
 ## Run the two offline controls
 
@@ -97,50 +100,88 @@ The manifest uses a fixed namespace. Delete it before applying the same
 manifest again. Completed Job logs expire after one hour. Retain the namespace
 only while you need to inspect pod logs.
 
-## Why malware-file testing is not part of this offline manifest
+## Optional: malware-file test (separate manifest)
 
-The third qualified action, `vendor-elf-onwrite`, writes Palo Alto's official
-WildFire ELF test file and never executes it. That vendor endpoint supplies a
-fresh sample, so the existing action requires downloading it. The official
-instructions describe downloading the file for WildFire verification, but I
-could not find an explicit licence allowing redistribution of the sample.
-Therefore **it is not embedded in or redistributed by the public image**, and
-is not included in this no-download manifest. EICAR did not trigger a
-confirmed Linux Cortex issue in the previous lab; it is not substituted or
-advertised as a working malware test.
+The third qualified action, `vendor-elf-onwrite`, has its own manifest so the
+two offline controls stay offline. Applying it is your explicit opt-in to
+download Palo Alto's official WildFire ELF test file **inside the test pod**.
+The file is written, held for 30 seconds and removed. **It is never executed.**
+The sample is not stored in or redistributed by the public image: each run
+fetches a fresh sample (with a new SHA-256) directly from
+`https://wildfire.paloaltonetworks.com/publicapi/test/elf`.
 
-If Palo Alto explicitly grants redistribution rights, an offline bundled
-fixture can be evaluated as a separate image release. Until then, the
-vendor-ELF action remains an optional, explicitly consented test requiring
-external vendor access and the isolation procedure in [vendor-elf.md](vendor-elf.md).
-The other two controls need no outbound access from their test pods.
+Requirements, in addition to the general ones above:
+
+- Cortex **Malware > On-write File Examination > ELF files = Enabled**
+  (see [profile settings](profiles.md)).
+- Test pods can resolve DNS and reach `wildfire.paloaltonetworks.com` on
+  TCP 443 directly. Clusters that require an HTTP proxy cannot run this test;
+  the downloader deliberately ignores proxies and refuses redirects.
+
+```sh
+curl -fLO https://raw.githubusercontent.com/davidokeyode/cortex-detection-image/main/deploy/cortex-malware-test.yaml
+date -u '+Test start: %Y-%m-%dT%H:%M:%SZ'
+kubectl apply -f cortex-malware-test.yaml
+kubectl -n cortex-malware-test wait --for=condition=complete job/vendor-elf-onwrite --timeout=180s
+kubectl -n cortex-malware-test logs job/vendor-elf-onwrite
+```
+
+The log should include `vendor_fixture_downloaded` (SHA-256 and size),
+`vendor_fixture_observed` with `"never_executed": true`, and a `finished`
+record with `exit_code: 0`. In Cortex **Cases & Issues > Issues**, using the
+same filters as above, find **Local Analysis Malware** on the node and match
+its file SHA-256 to the log. If the profile quarantines the file early,
+`file_present` may be `false`; if the agent blocks the write, the Job fails with
+`write_interrupted`. In either case check Cortex before drawing conclusions.
+
+Clean up:
+
+```sh
+kubectl delete -f cortex-malware-test.yaml
+```
+
+This manifest creates namespace `cortex-malware-test` with Pod Security
+`restricted`, one Job running as UID 10001, and a NetworkPolicy that denies all
+ingress and allows egress only to DNS (port 53) and TCP 443 on public IPv4
+addresses (private, link-local and shared ranges excepted). Standard
+NetworkPolicy cannot filter by hostname, so the fixed URL is enforced by the
+downloader: TLS certificate validation, no proxies, no redirects, and a 1 MiB
+amd64-ELF-only response limit. See [vendor-elf.md](vendor-elf.md).
+EICAR did not trigger a confirmed Linux Cortex issue in the previous lab; it is
+not substituted or advertised as a working malware test.
 
 ## Portability and security boundaries
 
-- The manifest contains only Kubernetes `Namespace`, `NetworkPolicy`, and
-  `Job` resources. It has no provider-specific API objects.
-- The default-deny policy requires a CNI that enforces Kubernetes
+- The manifests contain only Kubernetes `Namespace`, `NetworkPolicy`, and
+  `Job` resources. They have no provider-specific API objects.
+- The network policies require a CNI that enforces Kubernetes
   `networking.k8s.io/v1` NetworkPolicy. If your cluster's CNI does not enforce
-  NetworkPolicy, do not run the manifest until network isolation is in place.
+  NetworkPolicy, do not run the manifests until network isolation is in place.
 - The image is `linux/amd64`. Linux/arm64 is not currently qualified.
-- Both Jobs use a read-only root filesystem, a 16 MiB memory-backed `/tmp`,
+- All Jobs use a read-only root filesystem, a 16 MiB memory-backed `/tmp`,
   CPU/memory limits, dropped Linux capabilities, `RuntimeDefault` seccomp,
-  no privilege escalation, no host mounts, no service-account token, and no
-  network ingress or egress.
+  no privilege escalation, no host mounts and no service-account token. The
+  offline Jobs have no network ingress or egress.
 - The web-behavior test requires UID 0 **inside its container**, but drops all
-  capabilities and is not privileged. The other test runs as UID 10001.
+  capabilities and is not privileged. The other tests run as UID 10001; the
+  malware-file test refuses to run as UID 0.
+- Kubernetes `emptyDir` cannot be mounted `noexec`. The malware-file test
+  therefore does not depend on it: the file is written with mode 0600 by a
+  non-root, capability-free process, and no code path executes it.
 - Kubernetes has no standard per-pod PID-limit field. A per-node PID cap would
   require runtime-specific node configuration and is not asserted by this
   portable manifest. The actions are fixed and bounded, with Job deadlines and
   CPU/memory limits; do not broaden them or grant extra privileges.
 - Install and maintain the Cortex agent separately. It needs its normal
-  management connectivity; the default-deny policy selects only test pods and
-  does not alter the host-networked agent.
+  management connectivity; the network policies select only test pods and
+  do not alter the host-networked agent.
 - An admission controller may enforce stricter organizational policies. Do not
   weaken cluster policy to force deployment; request the approved exception
   from your cluster administrator instead.
 
-The exact preview5 digest is pinned so all providers run the same image. Future
+The offline manifest pins the issue-qualified preview5 digest; the malware-file
+manifest pins preview6, which removed the `noexec` scratch requirement so the
+test runs on standard Kubernetes. Every provider runs the same images. Future
 image digests, agent content versions, and customer policies still require
 independent issue-level verification.
 

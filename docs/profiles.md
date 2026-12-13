@@ -67,7 +67,7 @@ Never publish raw policy exports, API credentials or agent packages.
 | --- | --- | --- | --- |
 | `web-synthetic-credentials` | UID 0; all capabilities dropped | Anti Webshell Protection - 1756707508 (High) | `bioc.linux.webshell_file_access` / `webshell_sensitive_file_access` |
 | `agent-report-sanity` | UID 10001; all capabilities dropped | Suspicious Process Creation (Medium) | `c01_report` / `SHELL_RULES-C01 Report Sanity` |
-| `vendor-elf-onwrite` | UID 10001; all capabilities dropped; noexec scratch and temporary vendor-only HTTPS | Local Analysis Malware | Modules 311 and 337 observed; YARA rule `elf.elf_generic_trojan_9` on the latter |
+| `vendor-elf-onwrite` | UID 10001 (UID 0 refused); all capabilities dropped; private scratch; DNS and public HTTPS egress only | Local Analysis Malware | Modules 311 and 337 observed; YARA rule `elf.elf_generic_trojan_9` on the latter |
 
 For the vendor-file action, additionally correlate the SHA-256 printed by the
 runner. A fresh vendor download has a new hash. This is an ELF examination test,

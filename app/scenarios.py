@@ -46,10 +46,6 @@ def vendor_elf_bytes():
 
 
 def vendor_elf_onwrite():
-    flags = os.statvfs("/tmp").f_flag
-    required = os.ST_NOEXEC | os.ST_NOSUID | os.ST_NODEV
-    if flags & required != required:
-        raise PreflightError("The vendor test requires /tmp mounted noexec,nosuid,nodev.")
     data = vendor_elf_bytes()
     digest = hashlib.sha256(data).hexdigest()
     with tempfile.TemporaryDirectory(prefix="cortex-vendor-elf-", dir="/tmp") as directory:

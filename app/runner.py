@@ -46,6 +46,13 @@ def check_process_status(text):
         raise PreflightError("Set no-new-privileges before running scenarios.")
 
 
+def check_user(entry, euid):
+    if entry["root_required"] and euid != 0:
+        raise PreflightError("This scenario requires explicit container UID 0, not privileged mode.")
+    if entry.get("non_root_required") and euid == 0:
+        raise PreflightError("This scenario must run as a non-root UID.")
+
+
 def preflight(entry):
     if platform.system() != "Linux" or platform.machine() not in ("x86_64", "amd64"):
         raise PreflightError("Scenario execution requires the linux/amd64 image.")
@@ -67,8 +74,7 @@ def preflight(entry):
     if not os.statvfs("/").f_flag & os.ST_RDONLY:
         raise PreflightError("Use a read-only root filesystem and writable /tmp tmpfs.")
     check_process_status(Path("/proc/self/status").read_text(encoding="utf-8"))
-    if entry["root_required"] and os.geteuid() != 0:
-        raise PreflightError("This scenario requires explicit container UID 0, not privileged mode.")
+    check_user(entry, os.geteuid())
     for executable in entry["required_executables"]:
         if not Path(executable).is_file():
             raise PreflightError(f"Required executable is absent: {executable}")

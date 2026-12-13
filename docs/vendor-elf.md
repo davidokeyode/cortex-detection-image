@@ -9,46 +9,45 @@ protection change was used. New image digests and runs require qualification.
 
 ## Consent and containment
 
-The portable [Kubernetes manifest](kubernetes.md) deliberately excludes this
-online action. It runs only when the operator explicitly opts in through the
-image runner and supplies a separately scoped vendor egress exception.
+Applying the separate [malware-file manifest](kubernetes.md#optional-malware-file-test-separate-manifest)
+is the explicit opt-in. It is the supported way to run this action on AKS, EKS,
+GKE or on-premises Kubernetes. The two offline controls never download anything.
 
 1. Use only a disposable, protected Linux/amd64 lab container. Keep root
    read-only, capabilities dropped, no-new-privileges, no host access or service
-   account token, and limits of 0.5 CPU, 128 MiB memory and 64 PIDs.
-2. Provide a private 16 MiB `/tmp` mounted `rw,nosuid,nodev,noexec`.
-   The action checks these flags. Kubernetes `emptyDir` alone did not establish
-   them in the lab; the exact gated container was hardened administratively
-   before release. Do not bypass a failed check.
-3. Keep ingress and egress denied. For this pod only, temporarily permit TCP 443
-   to the currently verified IPv4 address of `wildfire.paloaltonetworks.com`.
-   Pin that hostname to the address in the pod's `hostAliases`; TLS still
-   validates the hostname/certificate. Do not enable general internet access.
-4. Use a standard Kubernetes NetworkPolicy with a `/32` `ipBlock` and TCP 443,
-   selected only by this scenario's pod label. The initial FQDN-policy attempt
-   failed because this AKS cluster has Cilium L7 proxy disabled. Do not turn on
-   cluster-wide L7 features just for this test. Re-resolve the vendor name for
-   each new deployment rather than trusting an old address indefinitely.
-5. Run the image command:
+   account token, and limits of 0.5 CPU and 128 MiB memory.
+2. Run as a **non-root UID** (the manifest uses 10001). The runner refuses UID 0
+   for this action. Provide a private 16 MiB memory-backed `/tmp`. Preview5
+   also required `/tmp` mounted `noexec,nosuid,nodev`, but Kubernetes
+   `emptyDir` cannot set mount options, so that test could not run on standard
+   clusters. From preview6 the action relies on portable controls instead: a
+   non-root, capability-free writer, file mode 0600, and no code path that
+   executes the file. Docker users can still add `noexec` as extra hardening.
+3. Deny ingress. Allow egress only to DNS and TCP 443 on public addresses, for
+   the test pod only. Standard NetworkPolicy cannot filter by hostname, so the
+   downloader enforces the single fixed URL itself. Do not enable cluster-wide
+   L7/FQDN features just for this test. Preview5's lab qualification used a
+   stricter `/32` policy pinned to a freshly resolved vendor address; that is
+   not portable because the address can change.
+4. The image command is:
 
    ```text
    run vendor-elf-onwrite --acknowledge-lab --allow-vendor-download
    ```
 
-6. Remove the vendor exception after the request, or when the bounded Job ends,
-   and verify the original deny-all policy is effective. Delete the owned Job
-   and namespace after collecting evidence. The image itself cannot modify
-   Kubernetes network policies.
+5. Delete the manifest after collecting evidence; this removes the Job, the
+   egress policy and the namespace. The image itself cannot modify Kubernetes
+   network policies.
 
 Only a fixed HTTPS GET is made; no local/tenant data is uploaded by this action.
 Do not add the vendor sample to the public image unless Palo Alto Networks
 explicitly grants redistribution rights.
 Proxies and redirects are disabled. The response must be a bounded amd64 ELF
-(maximum 1 MiB). It is stored with permissions 0600 in private noexec scratch.
+(maximum 1 MiB). It is stored with permissions 0600 in private scratch.
 The image contains the downloader, not a redistributed vendor test binary.
 
 The additional consent is intentional: the two existing controls work with
-`--network none`, whereas this one requires the narrowly scoped exception.
+no network access, whereas this one needs outbound HTTPS.
 Do not download the fixture onto a shared workstation, disable antivirus,
 restore quarantined files or work around a security product's block. Download
 directly in the explicitly approved isolated test workload.

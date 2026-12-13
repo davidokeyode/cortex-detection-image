@@ -40,10 +40,18 @@ run_scenario() {
 
 run_scenario agent-report-sanity
 run_scenario web-synthetic-credentials --user 0:0
+vendor_run() {
+    docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+        --read-only --tmpfs "/tmp:rw,exec,size=16m" \
+        --memory 128m --cpus 0.5 --pids-limit 64 \
+        "$@" "$image" run vendor-elf-onwrite --acknowledge-lab --allow-vendor-download
+}
 result=0
-docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
-    --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
-    --memory 128m --cpus 0.5 --pids-limit 64 \
-    "$image" run vendor-elf-onwrite --acknowledge-lab --allow-vendor-download || result=$?
+vendor_run --user 0:0 || result=$?
+test "$result" -eq 3
+# Kubernetes emptyDir scratch is exec-capable; the non-root run must pass preflight and fail only at the blocked download.
+result=0
+output=$(vendor_run 2>&1) || result=$?
 test "$result" -eq 4
-echo 'PASS: two offline controls completed; vendor consent and no-egress failure enforced. No Cortex issue claim.'
+printf '%s\n' "$output" | grep -q '"outcome": "execution_failed"'
+echo 'PASS: two offline controls completed; vendor consent, non-root and no-egress failure enforced. No Cortex issue claim.'

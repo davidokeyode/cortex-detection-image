@@ -9,7 +9,9 @@ Networks product or certification.
 Preview5 adds a write-only official vendor ELF test to the two existing controls.
 The prototype and the exact published preview5 digest both created
 **Local Analysis Malware**. All three actions in that digest have new
-operator-confirmed issues.
+operator-confirmed issues. Preview6 changes only the vendor test's containment
+so it runs on standard Kubernetes (non-root writer instead of a `noexec`
+scratch mount); see [validation](docs/validation.md) for its qualification.
 The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
 archived **`experiments/preview3-unqualified`** branch; see the
@@ -20,7 +22,7 @@ original contents and are not the issue-only release.
 | --- | --- | --- |
 | `web-synthetic-credentials` | **Anti Webshell Protection - 1756707508**, High | A real web-server child reads only the image's verified locked synthetic accounts. Behavioral detection, not malicious-file classification. Requires container UID 0 with no capabilities. |
 | `agent-report-sanity` | **Suspicious Process Creation**, Medium | A benign ELF launched by Bash matches the installed C01 Report Sanity rule. Synthetic reporting-path check, not malware, reverse-shell or escape detection. |
-| `vendor-elf-onwrite` | **Local Analysis Malware** | Downloads only Palo Alto's official ELF test file with additional consent, writes it in noexec scratch and never executes it. Requires ELF on-write examination and temporary vendor-only HTTPS egress. |
+| `vendor-elf-onwrite` | **Local Analysis Malware** | Downloads only Palo Alto's official ELF test file inside the test pod, with additional consent, writes it as a non-root user and never executes it. Requires ELF on-write examination and outbound HTTPS from the test pod. |
 
 The original two actions produced issues on three qualification/preview3 runs, using Standard
 Linux agent **9.3.0.220**, content **2540-44615**, healthy user-mode Sensor2 and
@@ -81,8 +83,17 @@ kubectl apply -f cortex-tests.yaml
 
 The manifest creates isolated, one-shot Jobs. The test pods have no ingress or
 egress and require a CNI that enforces standard Kubernetes NetworkPolicy.
-The vendor ELF malware test is not bundled because redistribution permission
-has not been established; it remains a separately consented online test.
+
+The malware-file test is a separate, opt-in manifest with the same two steps:
+
+```sh
+curl -fLO https://raw.githubusercontent.com/davidokeyode/cortex-detection-image/main/deploy/cortex-malware-test.yaml
+kubectl apply -f cortex-malware-test.yaml
+```
+
+Its pod downloads a fresh official test file directly from Palo Alto, so it
+needs outbound DNS and HTTPS. The sample is never bundled in or redistributed
+by the image, because redistribution permission has not been established.
 See the quickstart for Cortex verification, cleanup, and portability boundaries.
 
 ## Run only in a disposable isolated lab
@@ -111,12 +122,12 @@ See [safety boundaries](docs/safety.md).
 
 For the terminal menu, add `-it` and use `menu`; each choice requires confirmation.
 The vendor action additionally requires typing `DOWNLOAD`, or passing
-`--allow-vendor-download` on the CLI. It refuses proxies, redirects and
+`--allow-vendor-download` on the CLI. It refuses UID 0, proxies, redirects and
 non-ELF/oversized responses. See [vendor test isolation](docs/vendor-elf.md).
-`run-all --acknowledge-lab --allow-vendor-download` requires container UID 0
-and the scoped vendor network exception, and stops on any error. Without the
-download opt-in, `run-all` refuses before executing anything.
-Separate runs are preferable because prevention may terminate a whole chain.
+`run-all` cannot complete in one container: the web control requires UID 0
+and the vendor action refuses it. Without the download opt-in, `run-all`
+refuses before executing anything. Run each action in its own container,
+because prevention may also terminate a whole chain.
 
 JSON Lines include a run ID, UTC timestamp, scenario ID, test kind and execution
 outcome. The separate historical `validation` metadata shown by `describe`
@@ -144,7 +155,8 @@ sh scripts/check-image.sh cortex-detection-image:local
 ```
 
 Build checks exercise the two offline controls in restricted containers, verify
-vendor consent and no-egress failure, reject all retired IDs, and check that
+vendor consent, UID 0 refusal and no-egress failure with exec-capable scratch,
+reject all retired IDs, and check that
 experimental fixtures are absent. They do not download the vendor fixture or establish
 Cortex efficacy. [Publication](docs/publication.md) additionally requires scans,
 an anonymous digest pull, and independent issue-level qualification.

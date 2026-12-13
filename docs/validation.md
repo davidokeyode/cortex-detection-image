@@ -381,7 +381,9 @@ On AKS, an `emptyDir` with `medium: Memory` and `sizeLimit` does not itself prom
 `noexec,nosuid,nodev`, and pod PID limits must also be checked. The lab staged
 closed-gate Jobs and used an administrator-scoped node operation to set and verify
 those restrictions on the exact test containers before execution. That setup was
-not part of an escape scenario. Do not weaken restrictions to bypass this check.
+not part of an escape scenario. The portable manifests do not use that node
+operation; from preview6 the vendor action replaces its `noexec` requirement with
+a non-root writer, as described in [vendor-elf.md](vendor-elf.md).
 
 [compatibility]: https://cortex-docs.paloaltonetworks.com/compatibility-matrix/readme/kubernetes-platforms-supported.md
 [install]: https://cortex-docs.paloaltonetworks.com/cortex-xdr-agent/9.4-cortex-xdr-agent-admin-guide/cortex-xdr-agent-for-linux/install-the-cortex-xdr-agent-for-kubernetes-hosts.md
