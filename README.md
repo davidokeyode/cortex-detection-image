@@ -11,7 +11,9 @@ The prototype and the exact published preview5 digest both created
 **Local Analysis Malware**. All three actions in that digest have new
 operator-confirmed issues. Preview6 changes only the vendor test's containment
 so it runs on standard Kubernetes (non-root writer instead of a `noexec`
-scratch mount); see [validation](docs/validation.md) for its qualification.
+scratch mount). Its exact digest, applied through the public malware-file
+manifest, also produced an operator-confirmed **Local Analysis Malware** issue;
+see [validation](docs/validation.md).
 The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
 archived **`experiments/preview3-unqualified`** branch; see the
@@ -33,9 +35,11 @@ was then independently rerun on content **2540-44631**, and the operator confirm
 both new issues. See [digest-specific validation evidence](docs/validation.md).
 Every future digest still requires its own end-to-end qualification.
 
-Qualified preview5:
+Qualified preview5 (offline manifest):
 `dopubliccr.azurecr.io/cortex-detection-image@sha256:7ca3e68249716b7c5bf364fae2f89be2d29f284fa1abb3a9ceb8c3f5ea9ce6b0`.
-Both the version and image-source tags are locked.
+Qualified preview6 (malware-file manifest):
+`dopubliccr.azurecr.io/cortex-detection-image@sha256:e0ec5295702cf5bbc99c0a93e265142d7a4aef5d35d0d56ca497336c2ac11a6c`.
+The version and image-source tags of both are locked.
 
 **Successful execution is not successful detection.** The image cannot inspect
 your tenant. Its per-run `detection_status` remains `unverified` until an operator

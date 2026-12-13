@@ -1,8 +1,56 @@
 # Verification status and AKS checklist
 
-**All three actions in the exact published preview5 digest produced
-operator-confirmed Cortex issues.** Unit tests, cloud builds, image scans, and anonymous pulls establish
-different properties, not agent efficacy.
+**Both public manifests produced operator-confirmed Cortex issues with their
+exact pinned digests:** the offline manifest (preview5) and the malware-file
+manifest (preview6). Unit tests, cloud builds, image scans, and anonymous pulls
+establish different properties, not agent efficacy.
+
+## Preview6: portable malware-file manifest
+
+Preview6 changes only the vendor test's containment: the runner refuses UID 0
+for this action instead of requiring a `noexec` scratch mount, which Kubernetes
+`emptyDir` cannot provide. Exact digest:
+
+```text
+dopubliccr.azurecr.io/cortex-detection-image@sha256:e0ec5295702cf5bbc99c0a93e265142d7a4aef5d35d0d56ca497336c2ac11a6c
+```
+
+Image source: `3cff927e05df1ebdc6d7b7817aaa55a581ba5ca6`. ACR build `dbk`
+passed 21 Linux unit tests, the offline functional checks, the vendor checks
+(UID 0 refused; non-root writer with exec-capable scratch and no egress fails
+visibly), experimental-file exclusion, and the High/Critical vulnerability and
+secret-scan gates. An anonymous registry request returned this digest, and the
+version and image-source tags are locked.
+
+On **13 December 2026 at 13:51 UTC**, the unmodified
+[`deploy/cortex-malware-test.yaml`](../deploy/cortex-malware-test.yaml) was
+applied with plain `kubectl apply` to the disposable AKS/Cilium lab: no gates,
+address pinning or host aliases. Pod Security `restricted` admitted the pod,
+which ran as UID 10001. Cilium's realized policy for that pod allowed no
+ingress and only TCP 443 and DNS (TCP/UDP 53) egress.
+
+- The Job completed with exit code 0 after about 30 seconds of test runtime. It
+  downloaded a fresh
+  8,608-byte official test file, wrote it, observed it present, removed it and
+  never executed it.
+- The agent recorded modules 337 and 311 at 13:51:38 UTC for that exact
+  container, both with the logged SHA-256 and `blocked=false`.
+- Agent 9.3.0.220/content 2540-44631 and the selected applied profile were
+  unchanged before and after. Deleting the manifest removed the namespace, and
+  agent health remained `Health ok`.
+- The operator confirmed a new **Local Analysis Malware** issue whose file
+  SHA-256 matched the log. The issue ID is retained in private evidence.
+
+## Offline manifest on a second cluster
+
+The operator ran the public offline manifest
+([`deploy/cortex-tests.yaml`](../deploy/cortex-tests.yaml), preview5 digest)
+from Azure Cloud Shell on a separate, newly created AKS verification cluster
+with the same Cortex policy. Following the documented steps, the console showed
+both expected new issues for that cluster's node: **Suspicious Process
+Creation** (Medium) and **Anti Webshell Protection - 1756707508** (High). This
+is screenshot confirmation; no agent-database correlation was performed for
+that run. The malware-file manifest was not part of that run.
 
 ## Preview5: real file-examination evidence
 

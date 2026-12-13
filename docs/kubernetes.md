@@ -180,19 +180,28 @@ not substituted or advertised as a working malware test.
   from your cluster administrator instead.
 
 The offline manifest pins the issue-qualified preview5 digest; the malware-file
-manifest pins preview6, which removed the `noexec` scratch requirement so the
-test runs on standard Kubernetes. Every provider runs the same images. Future
-image digests, agent content versions, and customer policies still require
-independent issue-level verification.
+manifest pins the issue-qualified preview6 digest, which removed the `noexec`
+scratch requirement so the test runs on standard Kubernetes. Every provider
+runs the same images. Future image digests, agent content versions, and
+customer policies still require independent issue-level verification.
 
 ## Manifest validation
 
-The manifest passed Kubernetes API server dry-run validation on the new
-verification cluster; no Jobs were created there. On 13 December 2026, the
-same manifest was then applied once to the existing disposable AKS/Cilium lab.
-Both Jobs completed with exit code 0; their exact containers correlated with
-module 345 / `bioc.linux.webshell_file_access` and module 319 / `c01_report`
-events. The namespace and deny-all policy were deleted afterward, and agent
-health remained `Health ok`. These new runs were **not separately confirmed
-in the Cortex console**; previous issue qualification for the image does not
-prove that a customer tenant will create an issue on every run.
+All on 13 December 2026 (details in [validation](validation.md)):
+
+- **Offline manifest, disposable AKS/Cilium lab:** both Jobs completed with exit
+  code 0. Their exact containers correlated with module 345 /
+  `bioc.linux.webshell_file_access` and module 319 / `c01_report` agent events.
+  This run was not separately confirmed in the console.
+- **Offline manifest, separate AKS verification cluster:** the operator ran
+  the documented Cloud Shell steps and confirmed both expected new issues,
+  **Suspicious Process Creation** and **Anti Webshell Protection - 1756707508**.
+- **Malware-file manifest, disposable AKS/Cilium lab:** the unmodified file
+  was applied with `kubectl apply`. The Job completed with exit code 0. The
+  agent recorded modules 337 and 311 for that container with the logged
+  SHA-256, and the operator confirmed a new **Local Analysis Malware** issue
+  with the matching SHA-256.
+
+After each lab run, the namespace was deleted and agent health remained
+`Health ok`. Previous qualification does not prove that a customer tenant will
+create an issue on every run; verify each run in your own console.

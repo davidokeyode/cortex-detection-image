@@ -2,7 +2,8 @@
 
 This action retrieves the [official Palo Alto WildFire ELF test file][vendor],
 writes it, waits 30 seconds and removes it. **It never executes the file.**
-The prototype and the exact preview5 digest produced operator-confirmed
+The prototype, the exact preview5 digest and the exact preview6 digest (via
+the unmodified Kubernetes manifest) produced operator-confirmed
 **Local Analysis Malware** issues
 on Standard agent 9.3.0.220/content 2540-44631. No custom rule, blocked hash or
 protection change was used. New image digests and runs require qualification.
