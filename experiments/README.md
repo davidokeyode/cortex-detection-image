@@ -1,7 +1,7 @@
 # Unqualified experiments - excluded from the release image
 
 The exact experimental code, catalog, fixtures and safety tests are preserved on
-the private branch
+the archived branch
 [`experiments/preview3-unqualified`](https://github.com/davidokeyode/cortex-detection-image/tree/experiments/preview3-unqualified),
 at commit `d11394d9043c66af116e480107644673af88834b`.
 Keeping that frozen source avoids duplicating or silently changing the experiments.

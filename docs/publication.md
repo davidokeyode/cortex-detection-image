@@ -1,8 +1,17 @@
-# Private source, public image
+# Public source and image publication
 
 Create the personal GitHub repository with private visibility **before** pushing
 any content. Verify authenticated ownership, remote commit, and private visibility.
 Never upload a parent workspace or tenant-generated agent packages.
+
+This repository was subsequently made public after an explicit publication
+review. Before changing visibility, scan all branches, tags and reachable
+history, plus GitHub Actions logs and release assets. Ignoring a file does not
+remove it from history. Obtain explicit approval for publication, verify an
+anonymous manifest download, and enable secret scanning and push protection.
+All branches and history become public; an experimental branch cannot remain
+private inside this repository. Keep tenant evidence and deployment state outside
+the repository.
 
 ## Registry
 
@@ -65,7 +74,8 @@ Do not treat an authenticated pull, manifest-only request, or configuration flag
 as sufficient evidence. Do not clear the user's normal Docker credentials.
 
 Anonymous access applies to **every repository in the registry**. Never mix private
-images or Cortex agent packages into it. Keep GitHub private.
+images or Cortex agent packages into it. GitHub publication requires the separate
+review and approval described above.
 The separately named `cortex-detection-experiments` images were temporary
 unqualified lab artifacts, not releases, and were deleted after testing.
 Their builds did not imply the release scanner or issue-confirmation gates passed.
@@ -83,7 +93,7 @@ distinguished from issue-ID/API verification.
 Do not overwrite a candidate or old preview to repair a failed gate. Keep it
 labelled unqualified, fix the source, and use a new version/digest. Experiments
 are not copied into the release image or exposed through a hidden CLI switch.
-Their frozen source stays on the private experimental branch. Prior preview
+Their frozen source stays on the archived experimental branch. Prior preview
 images remain immutable historical artifacts, not the recommended issue-only
 release.
 

@@ -3,14 +3,15 @@
 The same standard Kubernetes manifest runs the two qualified **offline**
 controls on any Linux/amd64 Kubernetes cluster with a functioning agent,
 Kubernetes Jobs, and a CNI that enforces standard NetworkPolicy.
-The deployment uses only `gh` to download this private repository and
-`kubectl` to apply the YAML. No Python setup helper, cloud-provider CLI,
-node login, Cilium API, or cloud-specific resource is used.
+After connecting to your cluster, the deployment uses only `curl` to download
+the public manifest and `kubectl` to apply the YAML. No GitHub login, Python
+setup helper, cloud-provider CLI, node login, Cilium API, or cloud-specific
+resource is used by the test deployment.
 
 The Cortex agent must already be installed on the Linux node and healthy.
-Use the [tested Cortex profile settings](profiles.md), including
-**On-write File Examination > ELF files = Enabled** for the relevant
-malware-file test described below.
+Use the [tested Cortex profile settings](profiles.md). The two offline controls
+use behavioral protection and the installed C01 reporting diagnostic. They do
+not validate on-write ELF malware examination; that is a separate test below.
 
 ## Run the two offline controls
 
@@ -22,20 +23,24 @@ by provider; the test deployment command does not:
 - GKE: authenticate with `gcloud` and select the context.
 - On-premises: point `kubectl` at the supplied kubeconfig.
 
+For an IP-restricted API server, your current client's outbound address must
+be permitted. A Cloud Shell session can use a different address from your
+workstation. Preserve existing access rules; do not open the API to all IPs.
+
 Check that `kubectl` is pointed at the intended **disposable, Cortex-protected**
 lab. Then use the same commands everywhere.
 
-**1. Download the private repository** (requires GitHub CLI authenticated with
-access to `davidokeyode/cortex-detection-image`):
+**1. Download the manifest** (no GitHub authentication required):
 
 ```sh
-gh repo clone davidokeyode/cortex-detection-image
+curl -fLO https://raw.githubusercontent.com/davidokeyode/cortex-detection-image/main/deploy/cortex-tests.yaml
 ```
 
 **2. Apply the manifest:**
 
 ```sh
-kubectl apply -f cortex-detection-image/deploy/cortex-tests.yaml
+date -u '+Test start: %Y-%m-%dT%H:%M:%SZ'
+kubectl apply -f cortex-tests.yaml
 ```
 
 The pinned, public ACR image can be pulled from any of these Kubernetes
@@ -55,15 +60,23 @@ status and correlate the actual issue independently in Cortex.
 ## View results and clean up
 
 ```sh
+kubectl -n cortex-detection-tests wait --for=condition=complete job --all --timeout=180s
 kubectl -n cortex-detection-tests get jobs,pods
 kubectl -n cortex-detection-tests logs job/web-synthetic-credentials
 kubectl -n cortex-detection-tests logs job/agent-report-sanity
 ```
 
-The two `Job ... Complete` statuses mean the actions executed, **not** that
-Cortex created an issue.
+Expect both Jobs to show `1/1` completions and both pods to show `Completed`.
+The runner logs should contain a `finished` record with `exit_code: 0`.
+These establish execution, **not** that Cortex created an issue.
+The per-run `detection_status: unverified` is intentional: the runner cannot
+query your Cortex tenant.
 
-In Cortex **All Issues**, select:
+If the wait times out or a Job fails, inspect the logs and
+`kubectl -n cortex-detection-tests get events --sort-by=.metadata.creationTimestamp`.
+Do not treat a failure as proof of a detection or weaken isolation to bypass it.
+
+In Cortex **Cases & Issues > Issues**, select:
 
 - **Observation Time:** include the test run
 - **Issue Domain:** Security
@@ -77,7 +90,7 @@ new detection.
 Delete the exact resources created by the manifest:
 
 ```sh
-kubectl delete -f cortex-detection-image/deploy/cortex-tests.yaml
+kubectl delete -f cortex-tests.yaml
 ```
 
 The manifest uses a fixed namespace. Delete it before applying the same

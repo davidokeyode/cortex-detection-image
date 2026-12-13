@@ -28,7 +28,7 @@ one switch at a time, so the listed baseline is not claimed to be minimal.
 
 ## Experiments do not ship
 
-Seven unsuccessful/negative controls are retained on the private
+Seven unsuccessful/negative controls are retained on the archived
 [`experiments/preview3-unqualified` branch](https://github.com/davidokeyode/cortex-detection-image/tree/experiments/preview3-unqualified).
 Their code, catalog and fixtures are absent from preview4. The
 [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md)

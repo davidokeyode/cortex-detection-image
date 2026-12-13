@@ -82,7 +82,7 @@ process exit. Other profile values, including Block, need independent testing.
 
 1. Record the immutable image digest, scenario/run ID, pod/container ID, node,
    and the `started`/`finished` JSON timestamps (UTC).
-2. Open **All Issues** and set **Observation Time** to cover the run and the
+2. Open **Cases & Issues > Issues** and set **Observation Time** to cover the run and the
    console's timezone. For a run crossing midnight, include both calendar days.
    In the lab, a filter ending on **12 December 2026** hid runs from
    **13 December 2026 at 00:51:40 and 00:52:15 UTC**.

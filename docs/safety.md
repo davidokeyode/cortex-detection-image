@@ -36,7 +36,7 @@
   basename recognized by installed content. It does not create or modify an agent
   rule, and is not represented as malware detection.
 - No PHP fixture, namespace probe or unqualified experimental implementation is
-  included in the release. Experiments stay on a separate private source branch.
+  included in the release. Experiments stay on a separate archived source branch.
 - Offline controls have a 15-second parent timeout; the vendor download/write
   action has a 90-second parent timeout and 30-second observation. Process groups are cleaned up;
   helper operations also have bounded waits. Scratch directories are private.

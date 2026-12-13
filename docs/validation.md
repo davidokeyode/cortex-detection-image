@@ -92,7 +92,7 @@ or exploit-module positive test is claimed or added to the released image.
 
 Preview4 contains only `web-synthetic-credentials` and `agent-report-sanity`.
 The seven non-triggering candidates, their fixtures and tests
-are preserved on a separate private experimental branch, not in the new image.
+are preserved on a separate archived experimental branch, not in the new image.
 See the [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md)
 and the [tested profile configuration](profiles.md).
 
@@ -122,7 +122,7 @@ retired-ID rejection, experimental-file exclusion, High/Critical vulnerability
 and secret-scan gates. A fresh GitHub-hosted runner passed anonymous uncached
 pull and the same functional checks. Version and commit tags were locked.
 The dedicated test namespace was removed; the node and agent remained healthy,
-and no protection setting was changed. The private repository's later
+and no protection setting was changed. The repository's later
 documentation records this qualification without rebuilding the locked digest.
 
 Build success and report delivery are not substitutes for issue confirmation.
@@ -299,14 +299,15 @@ fixed overhead percentage.
 Sanitized retest and CPU reports are retained separately from the public image.
 No runtime code was changed or image rebuilt for this retest; preview3's bundled
 documentation predates these source-documentation updates. The tested digest,
-current private source, and external validation reports together form the
+current source, and external validation reports together form the
 validation package.
 
 ## Phase 1 evidence
 
 Retain outside the source/image: test output, source commit, image digest,
 dependency/secret scan output, SBOM if available, build ID, anonymous-pull result,
-registry settings, and proof the GitHub repository is private. Do not commit raw
+registry settings, and evidence of reviewed and approved repository visibility.
+Do not commit raw
 tenant or authentication responses. The release handover records actual results;
 this document does not predeclare them successful.
 

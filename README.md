@@ -12,7 +12,7 @@ The prototype and the exact published preview5 digest both created
 operator-confirmed issues.
 The seven original non-triggering candidates have been removed
 from the release code, catalog and fixtures. Their exact source remains on the
-private **`experiments/preview3-unqualified`** branch; see the
+archived **`experiments/preview3-unqualified`** branch; see the
 [experiment register](https://github.com/davidokeyode/cortex-detection-image/blob/main/experiments/README.md). Older preview images retain their
 original contents and are not the issue-only release.
 
@@ -71,12 +71,12 @@ aliased to a different detection.
 ## Kubernetes quickstart: same manifest on any provider
 
 The [Kubernetes quickstart](docs/kubernetes.md) runs the two qualified
-offline controls on AKS, EKS, GKE, or on-premises Kubernetes using only `gh`
+offline controls on AKS, EKS, GKE, or on-premises Kubernetes using only `curl`
 to download and `kubectl` to deploy:
 
 ```sh
-gh repo clone davidokeyode/cortex-detection-image
-kubectl apply -f cortex-detection-image/deploy/cortex-tests.yaml
+curl -fLO https://raw.githubusercontent.com/davidokeyode/cortex-detection-image/main/deploy/cortex-tests.yaml
+kubectl apply -f cortex-tests.yaml
 ```
 
 The manifest creates isolated, one-shot Jobs. The test pods have no ingress or
@@ -149,7 +149,9 @@ experimental fixtures are absent. They do not download the vendor fixture or est
 Cortex efficacy. [Publication](docs/publication.md) additionally requires scans,
 an anonymous digest pull, and independent issue-level qualification.
 
-GitHub stays private. The published image's code and filesystem are public.
+The GitHub repository, including its history and archived branch, is public.
+The published image's code and filesystem are also public. Tenant evidence,
+agent installers and deployment credentials must remain outside both.
 The [validation report](docs/validation.md) preserves historical observations
 and the enabled-only ELF-write CPU study; that benchmark is not a release action
 and does not establish the on-write setting's isolated overhead.
