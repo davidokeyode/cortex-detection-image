@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Unit tests (no detection simulations)
         run: python3 -m unittest discover -s tests -v
+      - name: Kubernetes setup helper tests (no cloud access)
+        run: python3 -m unittest discover -s deploy/tests -v
       - name: Build amd64 image
         run: docker build --platform linux/amd64 --build-arg REVISION="$GITHUB_SHA" -t cortex-detection-image:ci .
       - name: Functional checks in isolated disposable containers (no Cortex detection claims)

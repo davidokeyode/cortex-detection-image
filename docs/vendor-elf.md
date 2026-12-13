@@ -9,6 +9,10 @@ protection change was used. New image digests and runs require qualification.
 
 ## Consent and containment
 
+For the validated single-node AKS/Cilium lab, the [Kubernetes setup helper](kubernetes.md)
+automates these containment steps and runs all three controls once. Directly
+applying its manifest intentionally leaves the Jobs suspended.
+
 1. Use only a disposable, protected Linux/amd64 lab container. Keep root
    read-only, capabilities dropped, no-new-privileges, no host access or service
    account token, and limits of 0.5 CPU, 128 MiB memory and 64 PIDs.
